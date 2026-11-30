@@ -176,9 +176,34 @@ class Presentation:
         elif command == 'language':
             safe_print(self.text('language_saved' if data['saved'] else 'language_current',
                                  language=data['language'], path=data['path']))
+        elif command == 'status' and 'changes' in data:
+            self.overview(data)
         elif command == 'status':
             safe_print(self.text('progress', done=data['completed'], total=data['total']))
             safe_print(self.text('acceptance'))
+
+    def overview(self, data):
+        if not data['changes']:
+            safe_print(self.styled(self.text('status_none'), 'secondary'))
+        else:
+            try:
+                '▰▱◐✕'.encode(sys.stdout.encoding or 'utf-8')
+                full, empty, opening, closing, active, blocked = '▰', '▱', '', '', '◐', '✕'
+            except UnicodeEncodeError:
+                full, empty, opening, closing, active, blocked = '#', '-', '[', ']', '>', '!'
+            safe_print(self.styled(self.text('status_active'), 'brand'))
+            width = max(len(item['change']) for item in data['changes'])
+            for item in data['changes']:
+                filled = int(item['completed'] * 10 / item['total'] + 0.5) if item['total'] else 0
+                bar = opening + full * filled + empty * (10 - filled) + closing
+                marks = ([self.styled(active + ' ' + task, 'success') for task in item['active']] +
+                         [self.styled(blocked + ' ' + task, 'error') for task in item['blocked']])
+                safe_print('  ' + '  '.join([item['change'].ljust(width),
+                                              self.styled(bar, 'brand') + ' ' +
+                                              f"{item['completed']}/{item['total']}"] + marks))
+        if data['skipped']:
+            safe_print(self.styled(self.text('status_skipped', names=', '.join(data['skipped'])),
+                                   'warning'))
 
     def error(self, error, code='conflict'):
         message = str(error)
@@ -247,7 +272,7 @@ def build_parser(ui, version):
         elif command == 'new':
             child.add_argument('change', help=ui.text('change_help'))
         elif command == 'status':
-            child.add_argument('change', help=ui.text('change_help'))
+            child.add_argument('change', nargs='?', help=ui.text('status_change_help'))
         elif command == 'language':
             child.add_argument('language', nargs='?', choices=['es', 'en', 'auto'],
                                help=ui.text('preference_help'))

@@ -4,6 +4,7 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| status-overview | `pcdd status` sin nombre lista los changes activos, con barra de progreso y ejemplo de status line | Implementado; gate y dos revisiones PASS; pendiente de aceptación del usuario |
 | remove-time-tracking | Quitar el registro de tiempo del flujo, reemplazar `pcdd time` por `pcdd status` y versión 0.5.0 | Completado y aceptado; PyPI 0.5.0 y `@pcdd-dev/cli` 0.5.0 publicados con el tag `v0.5.0`; instalaciones 0.4.0 migran a 0.5.0; aceptado por el usuario |
 | public-release | Auditoría, repositorio público, PyPI, sitio con instalador en pcdd.dev y lanzador npm | Completado y aceptado; PyPI 0.4.0 y `@pcdd-dev/cli` 0.4.0 publicados con trusted publishing; pcdd.dev 100/100 en PageSpeed; install.sh verificado en macOS y Linux; 79 tests |
 | packaging | `pyproject.toml`, licencia MIT, código en `src/pcdd_toolkit/` e instalación con uv/pipx desde Git | Completado; 57 tests, dos revisiones PASS e instalación desde GitHub verificada con uv y pipx; aceptación delegada autorizada |

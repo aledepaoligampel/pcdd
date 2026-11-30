@@ -88,6 +88,24 @@ CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude
 
 La [documentación oficial de Claude Code](https://code.claude.com/docs/en/tools-reference.md#task-tool-availability) describe la disponibilidad por modelo y esta opción. La prueba local con Claude Code 2.1.323 verificó llamadas reales a `TaskCreate`, `TaskUpdate` y `TaskList`, con transición pendiente → en curso → completada. Fue una ejecución no interactiva: la visualización del panel requiere comprobarla en el cliente. La disponibilidad en Codex también depende de las herramientas expuestas en esa sesión; instalar PCDD no las habilita.
 
+### Changes activos y status line
+
+`pcdd status` sin nombre lista los changes con tareas pendientes, en curso o bloqueadas, con su conteo y las tareas activas (`◐`) y bloqueadas (`✕`). Los documentos cuyo `## Tasks` no se puede leer aparecen como omitidos y no interrumpen el listado. Con `--json` devuelve `{"changes": [{"change", "completed", "total", "active", "blocked"}], "skipped": [...]}`.
+
+Ese JSON permite mostrar el avance de forma permanente en la [status line de Claude Code](https://code.claude.com/docs/en/statusline). PCDD no modifica la configuración del cliente; si la querés, guardá este script como `~/.claude/pcdd-statusline.sh` (requiere `jq`), hacelo ejecutable y apuntá `statusLine.command` de tu `settings.json` a él:
+
+```sh
+#!/bin/sh
+dir=$(jq -r '.workspace.current_dir')
+pcdd --json --project "$dir" status 2>/dev/null | jq -r '
+  .changes[0] // empty
+  | ((.completed * 10 / .total + 0.5) | floor) as $n
+  | "PCDD \(.change) " + ([range($n)] | map("▰") | join("")) + ([range(10 - $n)] | map("▱") | join(""))
+    + " \(.completed)/\(.total)" + (if (.active | length) > 0 then " · " + (.active | join(", ")) else "" end)'
+```
+
+Muestra el primer change activo, por ejemplo `PCDD demo-change ▰▰▰▱▱▱▱▱▱▱ 1/4 · T2`, y nada en proyectos sin PCDD.
+
 ## Actualizar y recuperar
 
 ```sh

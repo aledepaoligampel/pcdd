@@ -28,6 +28,27 @@ class ExperienceTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return result
 
+    def test_status_overview_is_localized_with_ascii_fallback(self):
+        self.run_cli('init')
+        self.assertIn('No hay changes activos.', self.run_cli('status').stdout)
+        changes = self.project / 'pcdd/changes'
+        changes.mkdir(parents=True)
+        (changes / 'example.md').write_text('## Tasks\n- [x] T1 Done\n- [>] T2 Working\n'
+                                            '- [!] T3 Waiting\n- [ ] T4 Next\n')
+        (changes / 'legacy.md').write_text('# Legacy\n')
+        result = self.run_cli('status')
+        self.assertIn('Changes activos', result.stdout)
+        self.assertIn('example  ▰▰▰▱▱▱▱▱▱▱ 1/4  ◐ T2  ✕ T3', result.stdout)
+        self.assertIn('Omitidos', result.stdout)
+        self.assertIn('legacy', result.stdout)
+        result = self.run_cli('status', '--lang', 'en')
+        self.assertIn('Active changes', result.stdout)
+        self.assertIn('Skipped', result.stdout)
+        ascii_env = dict(self.env, PYTHONIOENCODING='ascii')
+        result = self.run_cli('status', '--lang', 'en', env=ascii_env)
+        self.assertIn('example  [###-------] 1/4  > T2  ! T3', result.stdout)
+        self.assertNotIn('?', result.stdout)
+
     def test_human_preview_is_spanish_and_readonly(self):
         result = self.run_cli('init', '--dry-run')
         self.assertIn('cada cambio, el proceso justo.', result.stdout)

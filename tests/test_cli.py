@@ -185,6 +185,46 @@ class CliTests(unittest.TestCase):
         change.write_text('## Tasks\n- [x] T1 duplicate\n- [ ] T1 duplicate\n')
         self.run_cli('status', 'example', ok=False)
 
+    def test_status_without_change_lists_active_changes_without_writes(self):
+        self.run_cli('init')
+        report = json.loads(self.run_cli('status').stdout)
+        self.assertEqual(report, {'changes': [], 'skipped': []})
+        changes = self.root / 'pcdd/changes'
+        changes.mkdir(parents=True)
+        documents = {
+            'alpha': '## Tasks\n- [x] T1 Done\n',
+            'beta': '## Tasks\n- [x] T1 Done\n- [>] T2 Working\n- [ ] T3 Next\n',
+            'gamma': '## Tasks\n- [!] T1 Waiting\n- [>] T2 Working\n',
+            'legacy': '## Tasks\n| ID | Task |\n|---|---|\n| T1 | Old |\n',
+            'untitled': '# Untitled\n',
+            'zero': '## Tasks\n',
+            'zlocked': '## Tasks\n- [ ] T1 Next\n',
+        }
+        for name, text in documents.items():
+            (changes / (name + '.md')).write_text(text)
+        (changes / 'notes.txt').write_text('ignored')
+        before = self.snapshot()
+        locked = changes / 'zlocked.md'
+        locked.chmod(0)
+        unreadable = os.geteuid() != 0
+        try:
+            report = json.loads(self.run_cli('status').stdout)
+        finally:
+            locked.chmod(0o600)
+        self.assertEqual(before, self.snapshot())
+        expected_skipped = ['legacy', 'untitled'] + (['zlocked'] if unreadable else [])
+        self.assertEqual(report['skipped'], expected_skipped)
+        report['skipped'] = ['legacy', 'untitled']
+        if not unreadable:
+            report['changes'] = [item for item in report['changes'] if item['change'] != 'zlocked']
+        self.assertEqual(report, {
+            'changes': [
+                {'change': 'beta', 'completed': 1, 'total': 3, 'active': ['T2'], 'blocked': []},
+                {'change': 'gamma', 'completed': 0, 'total': 2, 'active': ['T2'], 'blocked': ['T1']},
+            ],
+            'skipped': ['legacy', 'untitled'],
+        })
+
     def test_time_command_is_removed_and_old_records_are_untouched(self):
         self.run_cli('init')
         self.run_cli('new', 'example')

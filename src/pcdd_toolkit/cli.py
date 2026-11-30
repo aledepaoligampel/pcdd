@@ -297,9 +297,33 @@ def progress(project, name):
     return tasks
 
 
+def overview(project):
+    folder = project.path('pcdd/changes')
+    names = sorted(path.stem for path in folder.glob('*.md')
+                   if re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', path.stem)) if folder.is_dir() else []
+    changes, skipped = [], []
+    for name in names:
+        try:
+            tasks = progress(project, name)
+        except (Conflict, ValueError, OSError):
+            skipped.append(name)
+            continue
+        states = {task: data['state'] for task, data in tasks.items()}
+        if all(state == 'x' for state in states.values()):
+            continue
+        changes.append({'change': name,
+                        'completed': sum(state == 'x' for state in states.values()),
+                        'total': len(states),
+                        'active': [task for task, state in states.items() if state == '>'],
+                        'blocked': [task for task, state in states.items() if state == '!']})
+    return {'changes': changes, 'skipped': skipped}
+
+
 def status(project, args):
     project.pending()
     installation(project)
+    if args.change is None:
+        return overview(project)
     tasks = progress(project, args.change)
     return {'change': args.change,
             'completed': sum(t['state'] == 'x' for t in tasks.values()),
