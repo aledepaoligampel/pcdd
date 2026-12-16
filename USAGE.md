@@ -186,6 +186,8 @@ Los skills se invocan en la conversación, no como subcomandos del CLI. Después
 
 Invocar explícitamente el skill autoriza su operación salvo que el pedido la limite a revisión. No exige confirmar otra vez lo mismo; el control de alto riesgo sigue requiriendo gate, revisión independiente y aprobación de su resumen antes del commit. `pcdd-review` evalúa corrección y riesgos; `pcdd-commit-review` organiza el historial. Pedir un commit no autoriza push, PR ni publicación.
 
+Los tests son proporcionales: antes de agregar uno se amplía el que ya cubre ese comportamiento, en el nivel más barato que pueda fallar por el motivo correcto. `pcdd-review` se activa cuando una falla realista sería grave y difícil de detectar o deshacer, no por el tipo de archivo; cada proyecto puede definir en sus instrucciones qué considera alto riesgo. Las pruebas del verificador se descartan salvo que hayan encontrado un defecto real. Una verificación que ya pasó no se repite sobre el mismo código, dependencias, configuración y herramientas.
+
 El núcleo prohíbe agregar `Co-Authored-By`, firmas textuales o atribuciones de IA. Se conserva la identidad Git y se respeta la firma criptográfica configurada, así como los hooks. Si el proyecto no define convención de mensajes, el valor por defecto es Conventional Commits en inglés. No hay dependencia de comandos ni rutas de otros proyectos y los skills existentes `git-commit` / `git-commit-review` no se reemplazan.
 
 

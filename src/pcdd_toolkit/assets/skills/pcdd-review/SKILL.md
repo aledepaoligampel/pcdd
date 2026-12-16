@@ -17,12 +17,14 @@ Both receive only relevant specs, risk items, the diff including new files, conv
 
 - Try to demonstrate that a criterion is not met. Run targeted public-interface checks: HTTP, exit codes, output, or observable effects; reading code alone does not demonstrate behavior.
 - Do not rerun the entire suite that already passed. Select edge cases relevant to the risk and regression tests for affected contracts.
-- Do not modify existing files, configuration, or user data; use an isolated environment. You may deliver new tests in separate files for the implementer to evaluate.
+- Do not modify existing files, configuration, or user data; use an isolated environment. Write probes as throwaway files outside the project's test suite, or in clearly temporary files when they need its helpers. Probes are evidence for this review, not deliverables.
 - No cloud access, deployments, publications, stopping others' processes, or Git write operations.
-- Return `PASS` or `CHANGES`, evidence per S#, reproducible findings, new tests, and limitations. A criterion without evidence remains unverified, not approved.
+- Return `PASS` or `CHANGES`, evidence per S#, reproducible findings, any probe that exposed a defect, and limitations. A criterion without evidence remains unverified, not approved.
 
 ## Review closure
 
-The implementer fixes findings and revalidates the final candidate. Adding tests or changing code requires rerunning the gate; material changes return to the relevant reviewer. An earlier review does not cover new changes.
+Keep a verifier's probe only if it exposed a real defect, as the regression test of its fix. Merge it into the existing test file for that behavior, at the cheapest level that reproduces the defect. Delete every other probe before committing; passing probes are summarized as evidence, not kept. If a high-risk item or spec names a behavior that has no test at all, the implementer adds one under the core's rules; list any other gap as unverified instead of adding a test.
+
+The implementer fixes findings and revalidates the final candidate. Changing code or kept tests requires rerunning the checks they affect; deleting unkept probes does not. Material changes return to the relevant reviewer. An earlier review does not cover new changes.
 
 Present a summary that does not require the user to read code: what changes, what could fail, what both reviews found, what was fixed, and what remains unverified. Wait for approval and record its quotation before committing. That approval does not authorize push or publication.
