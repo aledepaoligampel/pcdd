@@ -80,9 +80,9 @@ class NpmLauncherTests(unittest.TestCase):
     def test_forwards_termination_and_waits_for_the_child(self):
         marker = self.tmp / "cleaned"
         uv = self.bin / "uv"
-        uv.write_text('#!/bin/sh\ntrap \'sleep 0.3; echo done > "%s"; exit 143\' TERM\n'
-                      # Bounded so a regression cannot leave an orphan running.
-                      'echo ready\ni=0; while [ $i -lt 60 ]; do sleep 0.05; i=$((i+1)); done\n' % marker,
+        uv.write_text('#!/bin/sh\ntrap \'/bin/sleep 0.3; echo done > "%s"; exit 143\' TERM\n'
+                      # Absolute sleep: PATH has only node and uv. Bounded so a regression cannot leave an orphan running.
+                      'echo ready\ni=0; while [ $i -lt 60 ]; do /bin/sleep 0.05; i=$((i+1)); done\n' % marker,
                       encoding="utf-8")
         uv.chmod(uv.stat().st_mode | stat.S_IEXEC)
         env = {"PATH": str(self.bin), "HOME": str(self.home)}
