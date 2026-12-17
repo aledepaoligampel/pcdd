@@ -1,21 +1,21 @@
 {
   "schema": 1,
-  "version": "0.6.0",
+  "version": "0.6.1",
   "adapters": [
     "codex",
     "claude"
   ],
   "files": {
-    ".pcdd/core.md": "a16922224ed2db5dca299b6a1cf326fd2f405dbd37a39e9875ed9762bf05d469",
+    ".pcdd/core.md": "e2f14a09c3b5f9506dbd0471a0051f3f181d6d338a17e86c29dcdc99cd21252b",
     "AGENTS.md": "2553194101e959b46d97389ffdc3bfa701d7c7021c78ca840a2bd7aa4c149790",
     "CLAUDE.md": "5eba5f9929c82148d08422ba73176c19f69289a1709b187838242bef735f4dda",
     ".agents/skills/pcdd-work/SKILL.md": "2d8c76a819be23b937de59bfe1ccca5782387dbe8906a2d34706f1fe5a13631d",
-    ".agents/skills/pcdd-review/SKILL.md": "0c67063e895240199db4cbe87b53a986a349db3be5a0d92698161d6be6b63784",
-    ".agents/skills/pcdd-commit/SKILL.md": "5907e057e078df585db9a3c12ac5476569e54c5fc7d557f44aa766835b85b383",
-    ".agents/skills/pcdd-commit-review/SKILL.md": "b69423c0b5855581a975596b185bd9a2c84bf19752355aad05774ae67cacc2b2",
+    ".agents/skills/pcdd-review/SKILL.md": "34f5660084d5e5c6868914c450dffea473485eca4d9d96ef5abaad3b521af5b1",
+    ".agents/skills/pcdd-commit/SKILL.md": "1d54e6378bc12ad1ae02030360a40126fb541a46726af3816595740ba7eefbb9",
+    ".agents/skills/pcdd-commit-review/SKILL.md": "f54e20278717375a07eb2f74b6b9e6d0b69d81627da4924541bf7164ac5ad1b1",
     ".claude/skills/pcdd-work/SKILL.md": "2d8c76a819be23b937de59bfe1ccca5782387dbe8906a2d34706f1fe5a13631d",
-    ".claude/skills/pcdd-review/SKILL.md": "0c67063e895240199db4cbe87b53a986a349db3be5a0d92698161d6be6b63784",
-    ".claude/skills/pcdd-commit/SKILL.md": "5907e057e078df585db9a3c12ac5476569e54c5fc7d557f44aa766835b85b383",
-    ".claude/skills/pcdd-commit-review/SKILL.md": "b69423c0b5855581a975596b185bd9a2c84bf19752355aad05774ae67cacc2b2"
+    ".claude/skills/pcdd-review/SKILL.md": "34f5660084d5e5c6868914c450dffea473485eca4d9d96ef5abaad3b521af5b1",
+    ".claude/skills/pcdd-commit/SKILL.md": "1d54e6378bc12ad1ae02030360a40126fb541a46726af3816595740ba7eefbb9",
+    ".claude/skills/pcdd-commit-review/SKILL.md": "f54e20278717375a07eb2f74b6b9e6d0b69d81627da4924541bf7164ac5ad1b1"
   }
 }
