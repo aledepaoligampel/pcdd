@@ -4,6 +4,7 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| three-risk-levels | Riesgo bajo, medio y alto: revisión acotada para lo que puede dar un resultado equivocado | Implementado en 0.6.1; comparado con 0.5.0 y 0.6.0 en un cambio real, con evaluación a ciegas |
 | proportional-tests | Tests proporcionales, alto riesgo según el efecto de la falla, pruebas del verificador descartables y reutilización de verificaciones | Implementado; gate y revisión independiente; aceptación pendiente |
 | status-overview | `pcdd status` sin nombre lista los changes activos, con barra de progreso y ejemplo de status line | Completado y aceptado; gate y dos revisiones PASS; probado por el usuario en un proyecto real |
 | remove-time-tracking | Quitar el registro de tiempo del flujo, reemplazar `pcdd time` por `pcdd status` y versión 0.5.0 | Completado y aceptado; PyPI 0.5.0 y `@pcdd-dev/cli` 0.5.0 publicados con el tag `v0.5.0`; instalaciones 0.4.0 migran a 0.5.0; aceptado por el usuario |
