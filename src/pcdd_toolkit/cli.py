@@ -19,7 +19,7 @@ INTERNAL = {'.pcdd/installation.json', '.pcdd/config.json'}
 LEGACY_SKILLS = ('pcdd-work', 'pcdd-review')
 SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
-                  '0.3.0': SKILLS, '0.4.0': SKILLS, '0.5.0': SKILLS, '0.6.0': SKILLS,
+                  '0.3.0': SKILLS, '0.4.0': SKILLS, '0.5.0': SKILLS, '0.6.0': SKILLS, '0.6.1': SKILLS,
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
