@@ -14,6 +14,14 @@ COMMIT_SKILLS = ('pcdd-commit', 'pcdd-commit-review')
 
 
 class CommitSkillsTests(unittest.TestCase):
+    def test_skill_headers_are_plain_yaml(self):
+        # An unquoted ": " or " #" in a value makes strict clients reject the whole skill.
+        for path in (PACKAGE / 'assets' / 'skills').glob('*/SKILL.md'):
+            header = path.read_text(encoding='utf-8').split('---\n')[1].splitlines()
+            self.assertEqual([line.split(':')[0] for line in header], ['name', 'description'], path)
+            for line in header:
+                self.assertNotRegex(line.split(': ', 1)[1], r': | #|^[\[{&*!|>%@"\']', path)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

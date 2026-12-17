@@ -1,4 +1,4 @@
-# Uso local de PCDD v0.6
+# Uso local de PCDD v0.7
 
 Requiere Python 3.9 o posterior. Sin dependencias de runtime ni servicios. Publicado en PyPI como [`pcdd`](https://pypi.org/project/pcdd/). Licencia MIT.
 
@@ -41,7 +41,7 @@ Esto no modifica tu configuración global. Alternativamente usar siempre `python
 
 ## Instalación
 
-`init` instala Codex y Claude por defecto. `init --adapters codex`, `init --adapters claude` o `init --adapters antigravity` elige uno; se pueden combinar con comas, por ejemplo `init --adapters codex,claude,antigravity`. La v0.6 no cambia adaptadores de una instalación existente: una selección distinta se rechaza, incluso si comparte rutas. Elegí Antigravity al instalar en un proyecto nuevo; no borres el manifiesto de un proyecto existente para forzar la selección.
+`init` instala Codex y Claude por defecto. `init --adapters codex`, `init --adapters claude` o `init --adapters antigravity` elige uno; se pueden combinar con comas, por ejemplo `init --adapters codex,claude,antigravity`. La v0.7 no cambia adaptadores de una instalación existente: una selección distinta se rechaza, incluso si comparte rutas. Elegí Antigravity al instalar en un proyecto nuevo; no borres el manifiesto de un proyecto existente para forzar la selección.
 
 Se crea `.pcdd/core.md`, configuración y manifiesto, skills `pcdd-work`, `pcdd-review`, `pcdd-commit` y `pcdd-commit-review` en `.agents/skills` y/o `.claude/skills`, y una referencia delimitada en `AGENTS.md`. Claude recibe también una referencia en `CLAUDE.md`. El texto fuera de los bloques se conserva, incluso con cambios locales posteriores.
 
@@ -106,6 +106,47 @@ pcdd --json --project "$dir" status 2>/dev/null | jq -r '
 
 Muestra el primer change activo, por ejemplo `PCDD demo-change ▰▰▰▱▱▱▱▱▱▱ 1/4 · T2`, y nada en proyectos sin PCDD.
 
+## Controles sin repetir: `pcdd gate`
+
+```sh
+pcdd gate             # corre los comandos de "gate", o reutiliza el resultado
+pcdd gate --force     # los corre igual
+pcdd gate --database  # corre "database_gate"; nunca se reutiliza
+```
+
+Corre en orden los comandos de `.pcdd/config.json` y corta en el primero que falla, con exit 1. Si ya pasaron sobre el mismo contenido, responde que ya pasó y no corre nada. Commitear ese mismo contenido no obliga a repetirlo. Con `--json` devuelve `result` (`passed`, `reused` o `failed`), y la salida de los comandos va a stderr.
+
+El contenido son los archivos versionados y los nuevos no ignorados de todo el repositorio, los comandos y la plataforma. `pcdd/changes/` no cuenta: actualizar el documento de un change no invalida el resultado. Lo que Git no muestra hay que declararlo:
+
+```json
+{
+  "schema": 1,
+  "gate": ["npm test"],
+  "database_gate": [],
+  "gate_inputs": {"commands": ["node --version"], "env": ["CI"], "files": [".env.test"]},
+  "gate_ignore": ["pcdd/changes/**"]
+}
+```
+
+- Sólo se guardan resultados en verde, por 24 horas, en la carpeta de Git (`pcdd-gate.json`). No se versionan ni se comparten: el CI de otra máquina necesita su propio control.
+- No se guarda nada si los archivos cambiaron mientras corría, si no hay Git o si hay un submódulo o repositorio anidado.
+- Un resultado vale desde el commit donde se obtuvo en adelante, no para un commit anterior: un gate por diferencias pudo haber probado menos.
+- Las dependencias instaladas no se miran, sólo su lockfile. Si las cambiaste a mano, usá `--force`. Cada worktree tiene sus propios resultados.
+- Si el gate lee lo que está en staging (por ejemplo, un linter de archivos preparados), agregá `git write-tree` a `gate_inputs.commands`: preparar archivos no cambia el contenido en disco.
+
+## Piso de riesgo: `pcdd risk`
+
+El proyecto puede declarar sus zonas delicadas y el nivel mínimo de revisión:
+
+```json
+"risk": {
+  "high": ["db/migrations/**", "src/payments/**"],
+  "medium": ["src/reports/**"]
+}
+```
+
+`pcdd risk` compara los archivos cambiados desde HEAD, incluidos los nuevos, borrados y movidos, e informa el nivel mínimo. `--base main` compara desde el commit común con `main`. `*` no cruza carpetas, `**` sí, y una ruta sin comodines incluye todo lo que contiene. No se admiten `[]`, `{}` ni `!`. Si el change modifica las reglas, también valen las anteriores. El agente puede subir el nivel, no bajarlo: es una instrucción, no un bloqueo técnico. Sin `risk` en la configuración no hay mínimo y decide el agente.
+
 ## Actualizar y recuperar
 
 ```sh
@@ -114,7 +155,7 @@ pcdd update
 pcdd rollback
 ```
 
-`update` sincroniza los assets de la copia local del CLI con ese proyecto. No descarga versiones ni modifica otros repositorios. Para actualizar la herramienta, reemplazá su distribución local y luego previsualizá la actualización por proyecto. No existe un comando `upgrade` en v0.6.
+`update` sincroniza los assets de la copia local del CLI con ese proyecto. No descarga versiones ni modifica otros repositorios. Para actualizar la herramienta, reemplazá su distribución local y luego previsualizá la actualización por proyecto. No existe un comando `upgrade` en v0.7.
 
 Se rechazan archivos administrados modificados o ausentes, symlinks en rutas administradas y manifiestos incompatibles. Resolvé un conflicto explícitamente guardando tus personalizaciones en instrucciones del proyecto y restaurando la versión administrada original si decidís continuar. No hay `--force` ni merge automático.
 
@@ -161,7 +202,7 @@ pcdd status primera-feature --json
 
 Las claves y mensajes de error de máquina permanecen en inglés e independientes del idioma. Errores JSON se escriben en stdout como un único objeto `error` (code/message), con exit code no cero y sin texto adicional en stderr. Help y version también tienen envoltorio JSON al usar --json; el contenido de help está traducido. `acceptance` en status usa el código `requires_user_confirmation`. Los resultados de init/update se emiten solo cuando terminó la operación; una falla no produce un informe de éxito previo.
 
-Se mantiene el esquema 1. La v0.6.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.5.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cuatro skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
+Se mantiene el esquema 1. La v0.7.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.6.1 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cuatro skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
 
 ## Empezar sin un prompt especial
 

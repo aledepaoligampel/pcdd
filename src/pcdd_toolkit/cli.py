@@ -10,6 +10,7 @@ import sys
 import tempfile
 from contextlib import contextmanager
 from . import __version__
+from .checks import CheckError, risk_floor, run_gate, valid_settings
 from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
 
 VERSION = __version__
@@ -20,6 +21,7 @@ LEGACY_SKILLS = ('pcdd-work', 'pcdd-review')
 SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
                   '0.3.0': SKILLS, '0.4.0': SKILLS, '0.5.0': SKILLS, '0.6.0': SKILLS, '0.6.1': SKILLS,
+                  '0.7.0': SKILLS,
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
@@ -332,6 +334,15 @@ def status(project, args):
             'acceptance': 'requires_user_confirmation'}
 
 
+def settings(project):
+    project.pending()
+    installation(project)
+    config = project.load('.pcdd/config.json')
+    if not config or not valid_settings(config):
+        raise Conflict('Invalid project configuration')
+    return config
+
+
 def main():
     argv = sys.argv[1:]
     machine = '--json' in argv
@@ -353,14 +364,21 @@ def main():
                                    'path': str(preference_path()), 'saved': bool(args.language)})
             return
         run_project(args, ui)
-    except (Conflict, OSError, ValueError, KeyError, TypeError) as error:
-        ui.error(error, 'conflict' if isinstance(error, Conflict) else 'invalid_state')
+    except (Conflict, CheckError, OSError, ValueError, KeyError, TypeError) as error:
+        ui.error(error, 'conflict' if isinstance(error, (Conflict, CheckError)) else 'invalid_state')
         raise SystemExit(1)
 
 
 def run_project(args, ui):
     project = Project(args.project)
-    readonly = getattr(args, 'dry_run', False) or args.command in ('doctor', 'status')
+    readonly = getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk')
+    if args.command == 'gate':
+        # No lock or animation: it can take minutes and shows its commands' own output.
+        report = run_gate(project.root, settings(project), args.database, args.force, ui.machine)
+        ui.result('gate', report)
+        if report['result'] == 'failed':
+            raise SystemExit(1)
+        return
     if args.command in ('init', 'update'):
         ui.logo()
 
@@ -376,7 +394,7 @@ def run_project(args, ui):
             manifest = installation(project)
             verify_files(project, manifest)
             config = project.load('.pcdd/config.json')
-            if not config or config.get('schema') != 1 or not isinstance(config.get('gate'), list):
+            if not config or not valid_settings(config):
                 raise Conflict('Invalid project configuration')
             return {'installed': manifest['version'], 'cli': VERSION,
                               'adapters': manifest['adapters'],
@@ -389,6 +407,8 @@ def run_project(args, ui):
                 raise Conflict('Change already exists')
             project.write(name, (ASSETS / 'change.md').read_bytes().replace(b'{{name}}', args.change.encode()))
             return {'path': name}
+        elif args.command == 'risk':
+            return risk_floor(project.root, settings(project), args.base)
         else:
             return status(project, args)
     with ui.step(args.command):

@@ -176,11 +176,37 @@ class Presentation:
         elif command == 'language':
             safe_print(self.text('language_saved' if data['saved'] else 'language_current',
                                  language=data['language'], path=data['path']))
+        elif command == 'gate':
+            self.gate(data)
+        elif command == 'risk':
+            self.risk(data)
         elif command == 'status' and 'changes' in data:
             self.overview(data)
         elif command == 'status':
             safe_print(self.text('progress', done=data['completed'], total=data['total']))
             safe_print(self.text('acceptance'))
+
+    def gate(self, data):
+        if data['result'] == 'reused':
+            safe_print(self.styled(self.text('gate_reused', when=data['passed_at']), 'success'))
+        elif data['result'] == 'failed':
+            last = data['commands'][-1]
+            safe_print(self.styled(self.text('gate_failed', command=last['command'], code=last['exit_code']), 'error'))
+        else:
+            safe_print(self.styled(self.text('gate_passed'), 'success'))
+            if data['reason']:
+                safe_print(self.styled(self.text('gate_' + data['reason']), 'secondary'))
+
+    def risk(self, data):
+        if data['level'] is None:
+            safe_print(self.styled(self.text('risk_none'), 'secondary'))
+            return
+        tone = {'low': 'success', 'medium': 'warning', 'high': 'error'}[data['level']]
+        safe_print(self.styled(self.text('risk_level', level=self.text('level_' + data['level'])), tone))
+        for path in data['matches'].get(data['level'], []):
+            safe_print('  ' + path)
+        if data['rules_changed']:
+            safe_print(self.styled(self.text('risk_rules_changed'), 'warning'))
 
     def overview(self, data):
         if not data['changes']:
@@ -263,7 +289,7 @@ def build_parser(ui, version):
     parser.add_argument('--version', action=Version, nargs=0, help=ui.text('version_help'))
     parser.add_argument('--project', default='.', help=ui.text('project_help'))
     subs = parser.add_subparsers(dest='command', required=True)
-    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'language'):
+    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'language'):
         child = subs.add_parser(command, help=ui.text('command_' + command),
                                 description=ui.text('command_' + command))
         if command in ('init', 'update'):
@@ -273,6 +299,11 @@ def build_parser(ui, version):
             child.add_argument('change', help=ui.text('change_help'))
         elif command == 'status':
             child.add_argument('change', nargs='?', help=ui.text('status_change_help'))
+        elif command == 'gate':
+            child.add_argument('--force', action='store_true', help=ui.text('force_help'))
+            child.add_argument('--database', action='store_true', help=ui.text('database_help'))
+        elif command == 'risk':
+            child.add_argument('--base', help=ui.text('base_help'))
         elif command == 'language':
             child.add_argument('language', nargs='?', choices=['es', 'en', 'auto'],
                                help=ui.text('preference_help'))

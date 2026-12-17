@@ -4,6 +4,7 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| gate-receipts | `pcdd gate` no repite un gate ya aprobado sobre el mismo contenido, `pcdd risk` fija un nivel mínimo según las rutas e instrucciones más cortas | Implementado en 0.7.0; comparado con 0.6.1 en tres cambios reales de erp: tiempo similar, algo más de tokens y menos defectos |
 | three-risk-levels | Riesgo bajo, medio y alto: revisión acotada para lo que puede dar un resultado equivocado | Implementado en 0.6.1; comparado con 0.5.0 y 0.6.0 en un cambio real, con evaluación a ciegas |
 | proportional-tests | Tests proporcionales, alto riesgo según el efecto de la falla, pruebas del verificador descartables y reutilización de verificaciones | Implementado; gate y revisión independiente; aceptación pendiente |
 | status-overview | `pcdd status` sin nombre lista los changes activos, con barra de progreso y ejemplo de status line | Completado y aceptado; gate y dos revisiones PASS; probado por el usuario en un proyecto real |
