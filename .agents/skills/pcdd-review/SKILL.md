@@ -1,42 +1,35 @@
 ---
 name: pcdd-review
-description: Independently review a medium- or high-risk PCDD change after its gate passes and before committing: one focused review for medium risk, code review plus verification for high risk. Also supports explicit review requests without authorizing external writes.
+description: Independently review a medium- or high-risk PCDD change before committing, with one focused reviewer for medium risk and code review plus verification for high risk. Also supports explicit review requests without authorizing external writes.
 ---
 
 # PCDD Review
 
-The implementer first confirms that the candidate passes its gate. Do not launch reviews before that. The environment must provide code review and an independent verifier agent; if a capability is missing, report it and stop the commit that needs it. Do not simulate independence through self-review.
+A review needs a fresh agent that did not write the change. If none is available, report it and stop the commit; do not simulate it yourself.
 
-Follow the language policy in `.pcdd/core.md`: use the user's language for summaries, the project's agreed language for documents, and preserve original quotations verbatim. Keep the `PASS` and `CHANGES` verdicts unchanged.
+## Launch
 
-## Focused review (medium risk)
+Launch when the focused tests of the change pass and you do not intend to edit it further. In the same step start `pcdd gate`, and write the evidence in the change document while you wait. Do not touch code or tests until the review returns. If the gate then fails, fix it and treat the fix like any other fix below.
 
-Launch one independent reviewer, not two. Give it the relevant specs, the diff including new files, how to run the project, and the list of checks that already passed so that it does not repeat them. Leave out the implementer's reasoning and conclusions. Its assignment:
+Give the reviewer the relevant specs, the risk, the diff including new files, how to run the project, and the checks already passed. Leave out your reasoning, the Log, and your conclusions.
 
-- Find how this change could give someone a wrong, misleading, or unusable result. Read the diff, pick the few most plausible failures, and try to reproduce them by running the change; follow the verifier rules below.
-- Use the result as its real consumer would, with that consumer's tools and settings, not only through the code that produced it. Include conditions and combinations of existing data that the implementer did not test.
-- Return `PASS` or `CHANGES` with only defects that it reproduced and that affect a result, plus what it could not verify. No style notes and no new tests beyond a probe that reproduces a defect.
+- **Medium: one reviewer**, with the focused assignment.
+- **High: two reviewers in parallel**, one for the code and one with the focused assignment applied to every spec in scope. Use the client's native code review if it has one.
 
-The implementer fixes the defects and reruns the probes that exposed them. A fix can introduce a new defect: unless it is trivial, the same reviewer, or a new one given the findings, then makes one short pass over the fixes only, looking for what they could have broken nearby. Do not repeat the whole review. If the review shows that the effect is high risk, switch to the full review. No separate human approval is needed beyond the project's normal commit authorization; report what was found and fixed.
+## Focused assignment
 
-## Full review (high risk)
+Include this in the reviewer's prompt:
 
-The implementer prepares two bounded assignments: code review and public-interface verification. Use the native review command when available, otherwise a separate reviewer. Do not assume `/code-review` exists in every client.
+- Find how this change could give someone a wrong, misleading, or unusable result. From the diff, choose the few most plausible and serious failures, at most six, and try to reproduce them by running the change. Write the probes together and run them in few steps. Stop when those are answered.
+- If the change stores something, find everything in the project that clears, replaces, or expires it, and check what is left afterwards.
+- Use the result as its real consumer would, with that consumer's tools and settings, not only through the code that produced it. Include data that already exists and combinations that the implementer did not test.
+- Do not repeat checks that passed, modify existing files or user data, use the network, or write to Git. Put probes in a temporary or Git-ignored folder when they work there, so they do not disturb the gate, and delete them at the end.
+- Return `PASS` or `CHANGES`: only defects that you reproduced and that affect a result, each with steps, expected and observed. Then what you could not verify. No style notes or improvements.
 
-Both receive only relevant specs, risk items, the diff including new files, conventions, and required commands. The verifier starts with fresh context, without Log, the implementer's narrative, or previous conclusions. There is no need to reread the entire history.
+## Close
 
-## Verifier assignment
+Fix the reproduced defects, and nothing else; offer other ideas to the user instead of doing them. Keep a probe only as the regression test of a defect, merged into the existing test of that behavior. Then run `pcdd gate`.
 
-- Try to demonstrate that a criterion is not met. Run targeted public-interface checks: HTTP, exit codes, output, or observable effects; reading code alone does not demonstrate behavior.
-- Do not rerun the entire suite that already passed. Select edge cases relevant to the risk and regression tests for affected contracts.
-- Do not modify existing files, configuration, or user data; use an isolated environment. Write probes as throwaway files outside the project's test suite, or in clearly temporary files when they need its helpers. Probes are evidence for this review, not deliverables.
-- No cloud access, deployments, publications, stopping others' processes, or Git write operations.
-- Return `PASS` or `CHANGES`, evidence per S#, reproducible findings, any probe that exposed a defect, and limitations. A criterion without evidence remains unverified, not approved.
+A fix can break something nearby. Unless it is trivial, ask the same reviewer for one short pass over the fixes only. If the review shows a higher risk, move to that level.
 
-## Review closure
-
-Keep a verifier's probe only if it exposed a real defect, as the regression test of its fix. Merge it into the existing test file for that behavior, at the cheapest level that reproduces the defect. Delete every other probe before committing; passing probes are summarized as evidence, not kept. If a risk item or spec names a behavior that has no test at all, the implementer adds one under the core's rules; list any other gap as unverified instead of adding a test.
-
-The implementer fixes findings and revalidates the final candidate. Changing code or kept tests requires rerunning the checks they affect; deleting unkept probes does not. Material changes return to the relevant reviewer. An earlier review does not cover new changes.
-
-For high risk, present a summary that does not require the user to read code: what changes, what could fail, what both reviews found, what was fixed, and what remains unverified. Wait for approval and record its quotation before committing. That approval does not authorize push or publication.
+For high risk, present a summary that does not require reading code: what changes, what could fail, what the reviews found, what was fixed, and what remains unverified. Wait for approval, quote it in the document, and then commit. That approval does not authorize push or publication.
