@@ -15,7 +15,7 @@ from . import __version__
 
 KEEP_SECONDS = 24 * 3600  # Bounds changes in the machine that the inputs do not show.
 KEEP_RECEIPTS = 50
-DEFAULT_IGNORE = ['pcdd/changes/**']
+DEFAULT_IGNORE = ['pcdd/changes/**', 'pcdd/reviews.md']
 LEVELS = ('medium', 'high')
 # Git exports these to hooks; with them, the folder passed to git -C is misread.
 HOOK_VARIABLES = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR')

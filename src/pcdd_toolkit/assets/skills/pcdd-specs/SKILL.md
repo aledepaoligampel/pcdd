@@ -31,7 +31,7 @@ Follow `.pcdd/core.md`; read it if you have not. A living spec says what holds t
 - A rule is one line: its ID, in parentheses the change and spec it comes from, and a statement that someone can verify. Indented below, the reason and where it is tested; an example only when the statement alone is ambiguous.
 - The origin can also be a recorded decision (`stock D2`), or several origins. `Why:` and `Tests:` may be written in the project's language; when nothing protects a rule, say so there.
 - Only business rules: money, stock, permissions, data, contracts with others. No screens, styling, or how the code is organized.
-- IDs are never reused. A rule that stops holding moves to `Removed`, with the change that retired it.
+- IDs are never reused. A rule that stops holding moves to `Removed`, with the change that retired it. A rule that changes keeps its ID: rewrite its statement and add the new origin (`stock S2, transfers S1`); do not retire it to open another.
 - `pcdd specs` checks the structure and warns above 150 lines: split the module or prune it. It does not judge the content; that stays with you.
 
 ## When you read a spec
@@ -40,9 +40,9 @@ A living spec says what is expected; it does not prove what the code does today.
 
 ## When a change touches a rule
 
-Small work without a change document never touches a spec; if it changes a rule, it is not small.
+Work small enough to go without a change document can still change a rule. Then update the living spec in the same commit and give the request in a few words as the origin: `- R8 (prices S2, request: decimal comma in the export) ...`. That alone does not call for a change document; the risk level and its review apply as always.
 
-In the change document, each spec says which rule it touches: `stock R3, changes`, `stock, new`, or `stock R5, removes`. When the task that implements it is finished, update the living spec in the same commit and run `pcdd specs`. If the module has no living spec yet, do not create one for this alone; offer the user to build it.
+When the work has a change document, each spec says which rule it touches: `stock R3, changes`, `stock, new`, or `stock R5, removes`. When the task that implements it is finished, update the living spec in the same commit and run `pcdd specs`. If the module has no living spec yet, do not create one for this alone; offer the user to build it.
 
 ## Build or refresh a module from what exists
 

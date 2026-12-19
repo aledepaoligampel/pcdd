@@ -188,7 +188,7 @@ class CliTests(unittest.TestCase):
     def test_status_without_change_lists_active_changes_without_writes(self):
         self.run_cli('init')
         report = json.loads(self.run_cli('status').stdout)
-        self.assertEqual(report, {'changes': [], 'skipped': []})
+        self.assertEqual(report, {'changes': [], 'skipped': [], 'problems': [], 'reviews': []})
         changes = self.root / 'pcdd/changes'
         changes.mkdir(parents=True)
         documents = {
@@ -215,6 +215,11 @@ class CliTests(unittest.TestCase):
         expected_skipped = ['legacy', 'untitled'] + (['zlocked'] if unreadable else [])
         self.assertEqual(report['skipped'], expected_skipped)
         report['skipped'] = ['legacy', 'untitled']
+        self.assertEqual(report.pop('reviews'), [])
+        # Each skipped document says what to fix.
+        self.assertEqual(report.pop('problems')[:2], [
+            {'change': 'legacy', 'problem': 'Invalid or duplicate task: | ID | Task |'},
+            {'change': 'untitled', 'problem': 'Missing Tasks section'}])
         if not unreadable:
             report['changes'] = [item for item in report['changes'] if item['change'] != 'zlocked']
         self.assertEqual(report, {
@@ -224,6 +229,71 @@ class CliTests(unittest.TestCase):
             ],
             'skipped': ['legacy', 'untitled'],
         })
+
+    def test_status_lists_the_reviews_that_small_work_left_pending(self):
+        self.run_cli('init')
+        folder = self.root / 'pcdd'
+        folder.mkdir()
+        (folder / 'reviews.md').write_text(
+            '# Pending reviews\n\nWork without a change document.\n\n'
+            '- [!] medium, item 2: cashier role (shop/store.py)\n'
+            '- [x] medium, item 3: decimal comma in the export\n'
+            '- [ ] high, item 7: rounding of totals\n', encoding='utf-8')
+        before = self.snapshot()
+        report = json.loads(self.run_cli('status').stdout)
+        self.assertEqual(report['reviews'], ['medium, item 2: cashier role (shop/store.py)',
+                                             'high, item 7: rounding of totals'])
+        self.assertEqual(before, self.snapshot())
+        human = subprocess.run([sys.executable, str(CLI), '--lang', 'en', '--project', str(self.root), 'status'],
+                               capture_output=True, text=True).stdout
+        self.assertIn('Pending reviews', human)
+        self.assertIn('cashier role', human)
+        self.assertNotIn('decimal comma', human)
+        # Another common way of writing the line still counts; one that cannot be read is said, not dropped.
+        (folder / 'reviews.md').write_text(
+            '  * [!] medium, item 3: indented star\n1. **[ ]** high, item 1: numbered and bold\n-[!] medium, item 5: no space\n'
+            '- [X] medium, item 9: closed in capitals, it fixed the "[y]" label\n'
+            'Prose that mentions [x] is not an entry. Lines marked [!] are pending.\n'
+            '<!-- - [!] risk, item: what changed -->\n'
+            '- [] medium, item 4: a box left empty\n- [~] medium, item 6: a mark PCDD does not know\n'
+            '- [!] low, item 8: fixed a - [ ] parsing bug\n'
+            '- [!] high, item 7: the "[x]" toggle writes wrong amounts\n'
+            '- [x] medium, item 2: closed, then appended without a newline- [!] high, item 1: lost\n'
+            '- [x] medium, item 2: old closed - [!] high, item 1: appended after a space\n'
+            # When in doubt the line is shown: only a clear closing mark hides it.
+            '> - [ ! ] low, item 1: quoted, spaces in the box\n• [!] low, item 2: another bullet\n'
+            '- \\[!\\] low, item 3: escaped\n[!] low, item 5: no bullet\n'
+            '- [✓] low, item 4: closed with a tick\n- [1] a footnote\n'
+            '```\n- [!] an example in a fence\n```\n<!--\n- [!] an example in a comment\n-->\n'
+            # Comment marks inside an entry do not open a comment.
+            '- [!] low, item 6: mentions <!-- in a template\n- [!] low, item 7: between\n'
+            '- [!] low, item 8: mentions --> at the end\n'
+            '1. [x] closed one2. [!] high, item 2: swallowed by a number\n[x] closed [!] high, item 3: swallowed with no bullet\n',
+            encoding='utf-8')
+        report = json.loads(self.run_cli('status').stdout)
+        self.assertEqual(report['reviews'], ['medium, item 3: indented star', 'high, item 1: numbered and bold',
+                                             'medium, item 5: no space',
+                                             'medium, item 4: a box left empty',
+                                             'medium, item 6: a mark PCDD does not know',
+                                             'low, item 8: fixed a - [ ] parsing bug',
+                                             'high, item 7: the "[x]" toggle writes wrong amounts',
+                                             'low, item 1: quoted, spaces in the box', 'low, item 2: another bullet',
+                                             'low, item 3: escaped', 'low, item 5: no bullet',
+                                             'low, item 6: mentions <!-- in a template', 'low, item 7: between',
+                                             'low, item 8: mentions --> at the end'])
+        self.assertEqual(report['problems'], [
+            {'change': 'pcdd/reviews.md', 'problem': 'Invalid review line: '
+             '- [x] medium, item 2: closed, then appended without a newline- [!] high, item 1: lost'},
+            {'change': 'pcdd/reviews.md', 'problem': 'Invalid review line: '
+             '- [x] medium, item 2: old closed - [!] high, item 1: appended after a space'},
+            {'change': 'pcdd/reviews.md', 'problem': 'Invalid review line: '
+             '1. [x] closed one2. [!] high, item 2: swallowed by a number'},
+            {'change': 'pcdd/reviews.md', 'problem': 'Invalid review line: '
+             '[x] closed [!] high, item 3: swallowed with no bullet'}])
+        (folder / 'reviews.md').write_bytes(b'- [!] se\xf1al\n')
+        human = subprocess.run([sys.executable, str(CLI), '--lang', 'en', '--project', str(self.root), 'status'],
+                               capture_output=True, text=True).stdout
+        self.assertIn('pcdd/reviews.md', human)
 
     def test_time_command_is_removed_and_old_records_are_untouched(self):
         self.run_cli('init')

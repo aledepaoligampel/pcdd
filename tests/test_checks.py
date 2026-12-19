@@ -73,6 +73,9 @@ class ChecksTests(unittest.TestCase):
         self.run_cli('new', 'demo')
         self.commit()
         self.assertEqual(self.gate(), 'reused')
+        # Recording or closing a pending review is not a change to verify either.
+        (self.root / 'pcdd/reviews.md').write_text('- [!] medium, item 2: demo\n')
+        self.assertEqual(self.gate(), 'reused')
         self.config(gate=[self.count], gate_ignore=[])
         self.assertEqual(self.gate(), 'passed')
         (self.root / 'pcdd/changes/demo.md').write_text('## Tasks\n')

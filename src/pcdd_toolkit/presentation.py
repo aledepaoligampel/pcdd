@@ -268,21 +268,31 @@ class Presentation:
                 safe_print('  ' + '  '.join([item['change'].ljust(width),
                                               self.styled(bar, 'brand') + ' ' +
                                               f"{item['completed']}/{item['total']}"] + marks))
+        if data.get('reviews'):
+            safe_print(self.styled(self.text('status_reviews'), 'warning'))
+            for item in data['reviews']:
+                safe_print('  ' + item)
         if data['skipped']:
             safe_print(self.styled(self.text('status_skipped', names=', '.join(data['skipped'])),
                                    'warning'))
+        for item in data.get('problems', []):
+            safe_print('  ' + item['change'] + ': ' + (self.translated(item['problem']) or item['problem']))
+        if data['skipped']:
+            safe_print(self.styled(self.text('status_format'), 'secondary'))
+
+    def translated(self, message):
+        translations = self.messages['errors']
+        for prefix in sorted(translations, key=len, reverse=True):
+            if message.startswith(prefix):
+                return translations[prefix] + message[len(prefix):]
+        return None
 
     def error(self, error, code='conflict'):
         message = str(error)
         if self.machine:
             print(json.dumps({'error': {'code': code, 'message': message}}, ensure_ascii=True))
             return
-        translations = self.messages['errors']
-        translated = None
-        for prefix in sorted(translations, key=len, reverse=True):
-            if message.startswith(prefix):
-                translated = translations[prefix] + message[len(prefix):]
-                break
+        translated = self.translated(message)
         if translated is None:
             translated = self.text('unexpected')
             if isinstance(error, OSError) and error.filename:

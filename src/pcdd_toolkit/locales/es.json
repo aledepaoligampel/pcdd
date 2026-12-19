@@ -95,7 +95,13 @@
   "stats_hint": "Detalle por sesión: pcdd --json stats o pcdd stats --csv.",
   "stats_unknown": "desconocido",
   "thousands": ".",
+  "specs_unknown_origin": "{file}: el origen de {detail} no existe: falta ese change en pcdd/changes/ o no tiene ese identificador",
+  "status_format": "Formato: un encabezado «## Tasks» y debajo una tarea por línea, «- [ ] T1 (S1) descripción»; [>] en curso, [!] bloqueada, [x] completada.",
+  "status_reviews": "Revisiones pendientes (pcdd/reviews.md)",
+
   "errors": {
+    "Invalid review line: ": "Línea de revisión inválida; usá «- [!] riesgo, ítem: qué cambió»: ",
+    "Change document cannot be read": "No se pudo leer el documento del change",
     "Invalid date; use YYYY-MM-DD": "Fecha inválida; usá AAAA-MM-DD",
     "Project directory does not exist": "El directorio del proyecto no existe",
     "Unsafe path: ": "Ruta insegura: ",

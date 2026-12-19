@@ -90,7 +90,9 @@ La [documentación oficial de Claude Code](https://code.claude.com/docs/en/tools
 
 ### Changes activos y status line
 
-`pcdd status` sin nombre lista los changes con tareas pendientes, en curso o bloqueadas, con su conteo y las tareas activas (`◐`) y bloqueadas (`✕`). Los documentos cuyo `## Tasks` no se puede leer aparecen como omitidos y no interrumpen el listado. Con `--json` devuelve `{"changes": [{"change", "completed", "total", "active", "blocked"}], "skipped": [...]}`.
+`pcdd status` sin nombre lista los changes con tareas pendientes, en curso o bloqueadas, con su conteo y las tareas activas (`◐`) y bloqueadas (`✕`). Los documentos cuyo `## Tasks` no se puede leer aparecen como omitidos y no interrumpen el listado. Con `--json` devuelve `{"changes": [{"change", "completed", "total", "active", "blocked"}], "skipped": [...], "problems": [{"change", "problem"}]}`; `problems` dice qué corregir en cada documento omitido, y `reviews` lista las revisiones pendientes de trabajo sin documento de change.
+
+Una revisión de riesgo medio o alto que no se pudo hacer queda registrada, no sólo mencionada. Con documento de change, la tarea queda bloqueada (`!`). Sin documento, el agente agrega una línea a `pcdd/reviews.md`, por ejemplo `- [!] medium, item 2: rol cajero`; `pcdd status` la muestra hasta que la revisión se cierra y la línea pasa a `[x]`.
 
 Ese JSON permite mostrar el avance de forma permanente en la [status line de Claude Code](https://code.claude.com/docs/en/statusline). PCDD no modifica la configuración del cliente; si la querés, guardá este script como `~/.claude/pcdd-statusline.sh` (requiere `jq`), hacelo ejecutable y apuntá `statusLine.command` de tu `settings.json` a él:
 
@@ -116,7 +118,7 @@ pcdd gate --database  # corre "database_gate"; nunca se reutiliza
 
 Corre en orden los comandos de `.pcdd/config.json` y corta en el primero que falla, con exit 1. Si ya pasaron sobre el mismo contenido, responde que ya pasó y no corre nada. Commitear ese mismo contenido no obliga a repetirlo. Con `--json` devuelve `result` (`passed`, `reused` o `failed`), y la salida de los comandos va a stderr.
 
-El contenido son los archivos versionados y los nuevos no ignorados de todo el repositorio, los comandos y la plataforma. `pcdd/changes/` no cuenta: actualizar el documento de un change no invalida el resultado. Lo que Git no muestra hay que declararlo:
+El contenido son los archivos versionados y los nuevos no ignorados de todo el repositorio, los comandos y la plataforma. `pcdd/changes/` y `pcdd/reviews.md` no cuentan: actualizar el documento de un change o registrar una revisión pendiente no invalida el resultado. Si el proyecto define su propio `gate_ignore`, esa lista reemplaza a la de fábrica: agregale `pcdd/reviews.md`. Lo que Git no muestra hay que declararlo:
 
 ```json
 {
@@ -124,7 +126,7 @@ El contenido son los archivos versionados y los nuevos no ignorados de todo el r
   "gate": ["npm test"],
   "database_gate": [],
   "gate_inputs": {"commands": ["node --version"], "env": ["CI"], "files": [".env.test"]},
-  "gate_ignore": ["pcdd/changes/**"]
+  "gate_ignore": ["pcdd/changes/**", "pcdd/reviews.md"]
 }
 ```
 
@@ -174,9 +176,9 @@ Cada regla es una línea con su ID, entre paréntesis el change y la spec de don
 pcdd specs   # lista los módulos y valida la estructura
 ```
 
-Sale con exit 1 si falta `## Rules`, si una línea de `Rules` o `Removed` que empieza con un ID no sigue esa sintaxis, si hay una regla con su origen fuera de esas dos secciones, si un ID se repite, si un archivo no se puede leer o si las specs de un change nombran una regla que no existe (`stock R9`). Lo que está dentro de un bloque de código no cuenta: los ejemplos van ahí. Avisa, sin fallar, cuando un módulo pasa de 150 líneas. `pcdd doctor` avisa que hay problemas. No juzga el contenido de las reglas.
+Sale con exit 1 si falta `## Rules`, si una línea de `Rules` o `Removed` que empieza con un ID no sigue esa sintaxis, si hay una regla con su origen fuera de esas dos secciones, si un ID se repite, si un archivo no se puede leer o si las specs de un change nombran una regla que no existe (`stock R9`). Lo que está dentro de un bloque de código no cuenta: los ejemplos van ahí. Avisa, sin fallar, cuando un módulo pasa de 150 líneas, y cuando el origen de una regla vigente nombra un change que no tiene documento en `pcdd/changes/` o un identificador que ese documento no tiene (sólo si el proyecto conserva sus changes). `pcdd doctor` avisa que hay problemas. No juzga el contenido de las reglas.
 
-La spec viva se actualiza al cerrar un change sustancial que agrega, cambia o quita una regla; un cambio chico no la toca. Para armarla a partir de lo ya hecho, pedile al agente «armá la spec viva de stock»: el skill `pcdd-specs` recorre los changes anteriores del módulo, contrasta cada regla con el código y los tests actuales, y deja como pregunta lo que no puede confirmar. No reescribe los changes anteriores.
+La spec viva se actualiza cuando un cambio agrega, cambia o quita una regla. Un cambio chico la actualiza sin documento de change, con el pedido en pocas palabras como origen; el riesgo y su revisión valen igual. Una regla que cambia conserva su ID. Para armarla a partir de lo ya hecho, pedile al agente «armá la spec viva de stock»: el skill `pcdd-specs` recorre los changes anteriores del módulo, contrasta cada regla con el código y los tests actuales, y deja como pregunta lo que no puede confirmar. No reescribe los changes anteriores.
 
 La spec viva dice lo esperado; no prueba lo que el código hace hoy. Al armarla, cada regla se escribe desde lo que se ve en el código, no copiando el texto de la spec aprobada. Al leerla, el agente confirma en el código o en su test la regla de la que depende una decisión, y si el código la contradice lo informa como defecto sospechado.
 

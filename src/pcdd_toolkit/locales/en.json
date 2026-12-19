@@ -95,7 +95,13 @@
   "stats_hint": "Per session: pcdd --json stats or pcdd stats --csv.",
   "stats_unknown": "unknown",
   "thousands": ",",
+  "specs_unknown_origin": "{file}: the origin of {detail} does not exist: pcdd/changes/ has no such change, or it has no such ID",
+  "status_format": "Format: a \"## Tasks\" heading with one task per line below it, \"- [ ] T1 (S1) description\"; [>] in progress, [!] blocked, [x] completed.",
+  "status_reviews": "Pending reviews (pcdd/reviews.md)",
+
   "errors": {
+    "Invalid review line: ": "Invalid review line; use \"- [!] risk, item: what changed\": ",
+    "Change document cannot be read": "Change document cannot be read",
     "Invalid date; use YYYY-MM-DD": "Invalid date; use YYYY-MM-DD",
     "Project directory does not exist": "Project directory does not exist",
     "Unsafe path: ": "Unsafe path: ",

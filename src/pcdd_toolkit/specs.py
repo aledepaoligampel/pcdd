@@ -4,7 +4,9 @@ import re
 NAME = r'[a-z0-9]+(?:-[a-z0-9]+)*'
 LIMIT = 150
 # One level of nested parentheses in the origin, as in "(stock S2 (second pass))".
-RULE = re.compile(r'- (R\d+) \((?:[^()]|\([^()]*\))*[^()\s](?:[^()]|\([^()]*\))*\) \S.*')
+RULE = re.compile(r'- (R\d+) \(((?:[^()]|\([^()]*\))*[^()\s](?:[^()]|\([^()]*\))*)\) \S.*')
+# An origin that names a change and one of its IDs: "stock S2", "stock D1". Free text is not checked.
+ORIGIN = re.compile(r'(' + NAME + r') ([SD]\d+)')
 # What reads as a rule to a person. At the start of a line in Rules or Removed, any bullet or
 # number that leads with an ID; elsewhere only an ID followed by its origin, so a detail or a
 # question that names a rule ("- R2: per warehouse or global?") stays what it is.
@@ -40,7 +42,7 @@ def sections(lines):
 
 
 def read_module(text, name, problems):
-    parts, ids = sections(prose(text)), {'Rules': [], 'Removed': []}
+    parts, ids, origins = sections(prose(text)), {'Rules': [], 'Removed': []}, []
     if 'Rules' not in parts:
         # A translated or misspelled heading would otherwise pass as a module with no rules.
         problems.append({'file': name, 'problem': 'missing_rules', 'detail': '## Rules'})
@@ -56,9 +58,21 @@ def read_module(text, name, problems):
                 problems.append({'file': name, 'problem': 'duplicate_rule', 'detail': rule[1]})
             else:
                 ids[section].append(rule[1])
+                change = None
+                for item in map(str.strip, rule[2].split(',')) if section == 'Rules' else ():
+                    # What a retired rule came from may be gone as well. In "stock S2, S4" the
+                    # second ID belongs to the same change.
+                    named = ORIGIN.fullmatch(item)
+                    if named:
+                        change = named[1]
+                        origins.append((rule[1], change, named[2]))
+                    elif change and re.fullmatch(r'[SD]\d+', item):
+                        origins.append((rule[1], change, item))
+                    else:
+                        break  # Free text, and whatever follows it: "request: export, sprint S3".
     return {'rules': len(ids['Rules']), 'removed': len(ids['Removed']),
             'unconfirmed': sum(line.startswith('- ') for line in parts.get('Unconfirmed', [])),
-            'lines': len(text.splitlines())}, set(ids['Rules'] + ids['Removed'])
+            'lines': len(text.splitlines())}, set(ids['Rules'] + ids['Removed']), origins
 
 
 def references(text, module):
@@ -92,7 +106,7 @@ def specs_report(project):
                 raise
             return error
 
-    names, known = listing('pcdd/specs'), {}
+    names, known, origins = listing('pcdd/specs'), {}, {}
     if isinstance(names, Exception):
         report['problems'].append({'file': 'pcdd/specs', 'problem': 'unreadable', 'detail': 'pcdd/specs'})
         return report
@@ -105,14 +119,14 @@ def specs_report(project):
         if not isinstance(text, str):
             report['problems'].append({'file': name, 'problem': 'unreadable', 'detail': name})
             continue
-        summary, known[module] = read_module(text, name, report['problems'])
+        summary, known[module], origins[name] = read_module(text, name, report['problems'])
         report['specs'].append({'module': module, **summary})
         if summary['lines'] > LIMIT:
             report['warnings'].append({'file': name, 'warning': 'oversized', 'detail': str(summary['lines'])})
-    changes = listing('pcdd/changes') if known else []
+    changes, texts = listing('pcdd/changes') if known else [], {}
     for change in [] if isinstance(changes, Exception) else changes:
         name = f'pcdd/changes/{change}.md'
-        text = load(name)
+        text = texts[change] = load(name)
         if not isinstance(text, str):
             continue  # `pcdd status` already lists documents it cannot read.
         parts = sections(prose(text))
@@ -123,4 +137,17 @@ def specs_report(project):
             for rule in sorted(references('\n'.join(specs), module) - ids, key=lambda value: int(value[1:])):
                 report['problems'].append({'file': name, 'problem': 'broken_reference',
                                            'detail': module + ' ' + rule})
+    # A project that keeps no change documents has nothing to compare an origin with.
+    for name, found in origins.items() if texts else []:
+        for rule, change, item in found:
+            text = texts.get(change, '')
+            # "decision D2" is free text unless a change is called that; a spec ID names its change.
+            if change not in texts and item[0] != 'S':
+                continue
+            ranges = re.findall(r'(?<![\w-])' + item[0] + r'(\d+)\s*[-–—]\s*' + item[0] + r'?(\d+)', text) \
+                if isinstance(text, str) else []
+            inside = any(int(low) <= int(item[1:]) <= int(high) for low, high in ranges)
+            if isinstance(text, str) and not inside and not re.search(r'(?<![\w-])' + item + r'(?![\w-])', text):
+                report['warnings'].append({'file': name, 'warning': 'unknown_origin',
+                                           'detail': f'{rule}: {change} {item}'})
     return report

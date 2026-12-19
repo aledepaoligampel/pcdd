@@ -145,6 +145,24 @@ class SpecsTests(unittest.TestCase):
                          ['Configure project gate before committing', 'Living specs have problems; run pcdd specs'])
         self.assertIn('pcdd specs', self.run_cli('doctor', machine=False))
 
+    def test_an_origin_that_names_no_change_or_no_id_is_a_warning(self):
+        text = ('# stock\n\n## Rules\n\n- R1 (stock S2) One.\n- R2 (stock S9, gone S1) Two.\n'
+                '- R3 (stock D1, from the old manual) Three.\n- R5 (stock S2, D7) Five.\n'
+                # Free text that only looks like an origin, and an ID inside a range, are not problems.
+                '- R6 (request: decimal comma, ticket T123, pedido P3, decision D2, iso A4) Six.\n'
+                '- R7 (stock S6) Seven.\n- R8 (request: export, sprint S3) Eight.\n\n## Removed\n\n- R4 (archived S1) Four.\n')
+        self.spec(text=text)
+        # Without change documents there is nothing to compare with: the project may not keep them.
+        self.assertEqual(self.run_cli('specs')['warnings'], [])
+        self.change('stock', '- S2 First.\n- S29 is another one.\n- S5–S7 Three at once.\n\nD1 A decision.')
+        report = self.run_cli('specs')
+        self.assertEqual((report['problems'], report['warnings']), ([], [
+            {'file': 'pcdd/specs/stock.md', 'warning': 'unknown_origin', 'detail': 'R2: stock S9'},
+            {'file': 'pcdd/specs/stock.md', 'warning': 'unknown_origin', 'detail': 'R2: gone S1'},
+            # An ID alone belongs to the change named before it.
+            {'file': 'pcdd/specs/stock.md', 'warning': 'unknown_origin', 'detail': 'R5: stock D7'}]))
+        self.assertIn('R2: gone S1', self.run_cli('specs', machine=False))
+
     def test_a_long_module_is_a_warning_not_a_failure(self):
         self.spec(text=SPEC + '\n' * 150)
         report = self.run_cli('specs')

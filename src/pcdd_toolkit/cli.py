@@ -11,7 +11,7 @@ import tempfile
 from contextlib import contextmanager
 from . import __version__
 from .checks import CheckError, risk_floor, run_gate, valid_settings
-from .specs import specs_report
+from .specs import prose, specs_report
 from .stats import stats_csv, stats_report
 from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
 
@@ -306,16 +306,54 @@ def progress(project, name):
     return tasks
 
 
+BOX = r'\\?\[\s*([^\]\s]{0,2})\s*\\?\]'
+BULLET = '[-*+•–—]'
+REVIEW = re.compile(r'\s*(?:>\s*)*(?:' + BULLET + r'\s*|\d+[.)]\s*)?[*_`]*' + BOX + r'[*_`]*')
+CLOSED = ('x', 'X', '✓', '✔', 'х', 'Х')  # The last two are the Cyrillic letter.
+
+
+def pending_reviews(project, problems):
+    """Reviews that work without a change document left open, from pcdd/reviews.md."""
+    try:
+        data = project.read('pcdd/reviews.md')
+        text = data.decode('utf-8-sig') if data else ''
+    except (Conflict, ValueError, OSError):
+        problems.append({'change': 'pcdd/reviews.md', 'problem': 'Change document cannot be read'})
+        return []
+    pending = []
+    # People and tools write this file by hand. When in doubt a line is shown: only a clear closing
+    # mark hides it, and an entry that cannot be read is said, never dropped. Examples are not entries.
+    commented = False
+    for line in prose(text):
+        # A comment is a line that starts one, up to the line that ends it; the marks inside an entry are text.
+        if commented or line.lstrip().startswith('<!--'):
+            commented = '-->' not in line
+            continue
+        entry = REVIEW.match(line)
+        if not entry or (entry[1].isalnum() and entry[1] not in CLOSED):
+            continue  # Prose, a footnote or a link.
+        rest, closed = line[entry.end():], entry[1] in CLOSED
+        # A closed line that holds another box may have swallowed the entry appended after it.
+        swallowed = closed and any(not mark.isalnum() or mark in CLOSED for mark in re.findall(BOX, rest))
+        if not rest.strip() or not rest[:1].isspace() or swallowed:
+            problems.append({'change': 'pcdd/reviews.md', 'problem': 'Invalid review line: ' + line.strip()})
+        elif not closed:
+            pending.append(rest.strip())
+    return pending
+
+
 def overview(project):
     folder = project.path('pcdd/changes')
     names = sorted(path.stem for path in folder.glob('*.md')
                    if re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', path.stem)) if folder.is_dir() else []
-    changes, skipped = [], []
+    changes, skipped, problems = [], [], []
     for name in names:
         try:
             tasks = progress(project, name)
-        except (Conflict, ValueError, OSError):
+        except (Conflict, ValueError, OSError) as error:
             skipped.append(name)
+            problems.append({'change': name, 'problem': str(error) if isinstance(error, Conflict)
+                             else 'Change document cannot be read'})
             continue
         states = {task: data['state'] for task, data in tasks.items()}
         if all(state == 'x' for state in states.values()):
@@ -325,7 +363,7 @@ def overview(project):
                         'total': len(states),
                         'active': [task for task, state in states.items() if state == '>'],
                         'blocked': [task for task, state in states.items() if state == '!']})
-    return {'changes': changes, 'skipped': skipped}
+    return {'changes': changes, 'skipped': skipped, 'problems': problems, 'reviews': pending_reviews(project, problems)}
 
 
 def status(project, args):
