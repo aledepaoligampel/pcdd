@@ -1,4 +1,4 @@
-# Uso local de PCDD v0.7
+# Uso local de PCDD v0.8
 
 Requiere Python 3.9 o posterior. Sin dependencias de runtime ni servicios. Publicado en PyPI como [`pcdd`](https://pypi.org/project/pcdd/). Licencia MIT.
 
@@ -41,9 +41,9 @@ Esto no modifica tu configuración global. Alternativamente usar siempre `python
 
 ## Instalación
 
-`init` instala Codex y Claude por defecto. `init --adapters codex`, `init --adapters claude` o `init --adapters antigravity` elige uno; se pueden combinar con comas, por ejemplo `init --adapters codex,claude,antigravity`. La v0.7 no cambia adaptadores de una instalación existente: una selección distinta se rechaza, incluso si comparte rutas. Elegí Antigravity al instalar en un proyecto nuevo; no borres el manifiesto de un proyecto existente para forzar la selección.
+`init` instala Codex y Claude por defecto. `init --adapters codex`, `init --adapters claude` o `init --adapters antigravity` elige uno; se pueden combinar con comas, por ejemplo `init --adapters codex,claude,antigravity`. La v0.8 no cambia adaptadores de una instalación existente: una selección distinta se rechaza, incluso si comparte rutas. Elegí Antigravity al instalar en un proyecto nuevo; no borres el manifiesto de un proyecto existente para forzar la selección.
 
-Se crea `.pcdd/core.md`, configuración y manifiesto, skills `pcdd-work`, `pcdd-review`, `pcdd-commit` y `pcdd-commit-review` en `.agents/skills` y/o `.claude/skills`, y una referencia delimitada en `AGENTS.md`. Claude recibe también una referencia en `CLAUDE.md`. El texto fuera de los bloques se conserva, incluso con cambios locales posteriores.
+Se crea `.pcdd/core.md`, configuración y manifiesto, skills `pcdd-work`, `pcdd-review`, `pcdd-commit`, `pcdd-commit-review` y `pcdd-specs` en `.agents/skills` y/o `.claude/skills`, y una referencia delimitada en `AGENTS.md`. Claude recibe también una referencia en `CLAUDE.md`. El texto fuera de los bloques se conserva, incluso con cambios locales posteriores.
 
 El agente se encarga de encontrar el contexto del proyecto y definir las validaciones durante el desarrollo autorizado. No necesitás indicarle un archivo de handoff ni editar la configuración a mano. Si aún no hay aplicación, las validaciones se incorporan con el primer scaffold y sus tests. Si ya existe, el agente revisa los scripts reales y preserva tu configuración.
 
@@ -55,7 +55,7 @@ También podés personalizar `.pcdd/config.json` manualmente. Ejemplo para un pr
 
 El agente ejecuta esos comandos según las autorizaciones de su entorno; el CLI no ejecuta shell procedente de configuración. Las convenciones propias van en `AGENTS.md`, no en archivos administrados.
 
-Codex y Antigravity usan el mismo `AGENTS.md` y los mismos cuatro skills en `.agents/skills/`; se registran por separado en el manifiesto, sin duplicar archivos. Antigravity no requiere crear `GEMINI.md` ni modificar sus reglas globales. Gemini CLI no es un adaptador de esta versión. Abrí una sesión nueva del cliente elegido en el proyecto para comprobar descubrimiento y uso de skills. La validación del instalador no sustituye ese piloto.
+Codex y Antigravity usan el mismo `AGENTS.md` y los mismos cinco skills en `.agents/skills/`; se registran por separado en el manifiesto, sin duplicar archivos. Antigravity no requiere crear `GEMINI.md` ni modificar sus reglas globales. Gemini CLI no es un adaptador de esta versión. Abrí una sesión nueva del cliente elegido en el proyecto para comprobar descubrimiento y uso de skills. La validación del instalador no sustituye ese piloto.
 
 ## Change y avance
 
@@ -147,6 +147,65 @@ El proyecto puede declarar sus zonas delicadas y el nivel mínimo de revisión:
 
 `pcdd risk` compara los archivos cambiados desde HEAD, incluidos los nuevos, borrados y movidos, e informa el nivel mínimo. `--base main` compara desde el commit común con `main`. `*` no cruza carpetas, `**` sí, y una ruta sin comodines incluye todo lo que contiene. No se admiten `[]`, `{}` ni `!`. Si el change modifica las reglas, también valen las anteriores. El agente puede subir el nivel, no bajarlo: es una instrucción, no un bloqueo técnico. Sin `risk` en la configuración no hay mínimo y decide el agente.
 
+## Specs vivas: `pcdd specs`
+
+Opcional. Un change cuenta qué se pidió y qué se hizo; una spec viva dice qué reglas rigen hoy en un módulo, para no tener que releer sus changes. Va un archivo por módulo en `pcdd/specs/`, sólo con reglas de negocio (plata, stock, permisos, datos, contratos), no con pantallas ni estilo:
+
+```markdown
+# stock
+
+## Rules
+
+- R1 (stock S2) El stock de un depósito nunca queda en negativo.
+  Por qué: un saldo negativo esconde un error de conteo. Tests: `tests/stock.test.ts`.
+
+## Removed
+
+- R3 (transferencias S4) Las transferencias pedían dos aprobaciones.
+
+## Unconfirmed
+
+- ¿Un ajuste revertido conserva su número?
+```
+
+Cada regla es una línea con su ID, entre paréntesis el change y la spec de donde salió, y una frase verificable. Los encabezados `Rules`, `Removed` y `Unconfirmed` y esa sintaxis no se traducen: el CLI los lee. Un ID quitado no se reutiliza.
+
+```sh
+pcdd specs   # lista los módulos y valida la estructura
+```
+
+Sale con exit 1 si falta `## Rules`, si una línea de `Rules` o `Removed` que empieza con un ID no sigue esa sintaxis, si hay una regla con su origen fuera de esas dos secciones, si un ID se repite, si un archivo no se puede leer o si las specs de un change nombran una regla que no existe (`stock R9`). Lo que está dentro de un bloque de código no cuenta: los ejemplos van ahí. Avisa, sin fallar, cuando un módulo pasa de 150 líneas. `pcdd doctor` avisa que hay problemas. No juzga el contenido de las reglas.
+
+La spec viva se actualiza al cerrar un change sustancial que agrega, cambia o quita una regla; un cambio chico no la toca. Para armarla a partir de lo ya hecho, pedile al agente «armá la spec viva de stock»: el skill `pcdd-specs` recorre los changes anteriores del módulo, contrasta cada regla con el código y los tests actuales, y deja como pregunta lo que no puede confirmar. No reescribe los changes anteriores.
+
+La spec viva dice lo esperado; no prueba lo que el código hace hoy. Al armarla, cada regla se escribe desde lo que se ve en el código, no copiando el texto de la spec aprobada. Al leerla, el agente confirma en el código o en su test la regla de la que depende una decisión, y si el código la contradice lo informa como defecto sospechado.
+
+## Consumo sin pasos extra: `pcdd stats`
+
+```sh
+pcdd stats                       # totales por cliente
+pcdd stats --since 2026-12-01    # sesiones que terminaron desde esa fecha (UTC)
+pcdd stats --change primera-feature
+pcdd --json stats                # una fila por sesión, con los totales
+pcdd stats --csv
+```
+
+Lee los registros que Claude Code y Codex ya guardan en tu equipo (`~/.claude/projects` y `~/.codex/sessions`, o `CLAUDE_CONFIG_DIR` y `CODEX_HOME`) y toma sólo las sesiones abiertas en este proyecto o en una de sus carpetas. No escribe nada, no envía nada y el agente no tiene que correr ningún comando para que exista el dato: `pcdd time` se quitó justamente por pedirle eso.
+
+Cada fila es una sesión, o un subagente de Claude Code (`agent`), con sus modelos, inicio y fin, cantidad de respuestas con contadores (`requests`), llamadas a herramientas y `tokens`:
+
+| Campo | Qué cuenta |
+|---|---|
+| `input` | Toda la entrada, incluida la que salió de caché y la que se escribió en caché |
+| `cached_input` | La parte de `input` leída de caché |
+| `cache_write` | La parte de `input` escrita en caché |
+| `output` | Toda la salida, incluido el razonamiento |
+| `reasoning` | La parte de `output` que fue razonamiento |
+
+Claude Code informa la entrada nueva aparte de la caché y Codex la informa ya sumada; `pcdd stats` las lleva a la misma definición sin sumar la caché dos veces. Un contador que el proveedor no informó queda en `null` (vacío en CSV, «desconocido» en pantalla), nunca en cero, y `without_usage` dice cuántas sesiones no traían ninguno.
+
+`changes` lista los changes del proyecto cuyo documento (`pcdd/changes/<nombre>.md`) el agente nombró en una llamada a herramienta: es un vínculo aproximado, no una medición, y una sesión puede figurar en varios. `--change` trae también a los subagentes de cada sesión vinculada, aunque no hayan nombrado el documento. Al retomar o bifurcar una sesión, Claude Code copia las respuestas anteriores al archivo nuevo: cada una se cuenta una sola vez, en la sesión más antigua. Antigravity no deja un registro de texto con contadores, así que figura como `unsupported` y su consumo no se incluye. Los clientes borran sus registros viejos según su propia configuración: para conservar una serie, exportala.
+
 ## Actualizar y recuperar
 
 ```sh
@@ -155,7 +214,7 @@ pcdd update
 pcdd rollback
 ```
 
-`update` sincroniza los assets de la copia local del CLI con ese proyecto. No descarga versiones ni modifica otros repositorios. Para actualizar la herramienta, reemplazá su distribución local y luego previsualizá la actualización por proyecto. No existe un comando `upgrade` en v0.7.
+`update` sincroniza los assets de la copia local del CLI con ese proyecto. No descarga versiones ni modifica otros repositorios. Para actualizar la herramienta, reemplazá su distribución local y luego previsualizá la actualización por proyecto. No existe un comando `upgrade` en v0.8.
 
 Se rechazan archivos administrados modificados o ausentes, symlinks en rutas administradas y manifiestos incompatibles. Resolvé un conflicto explícitamente guardando tus personalizaciones en instrucciones del proyecto y restaurando la versión administrada original si decidís continuar. No hay `--force` ni merge automático.
 
@@ -202,7 +261,7 @@ pcdd status primera-feature --json
 
 Las claves y mensajes de error de máquina permanecen en inglés e independientes del idioma. Errores JSON se escriben en stdout como un único objeto `error` (code/message), con exit code no cero y sin texto adicional en stderr. Help y version también tienen envoltorio JSON al usar --json; el contenido de help está traducido. `acceptance` en status usa el código `requires_user_confirmation`. Los resultados de init/update se emiten solo cuando terminó la operación; una falla no produce un informe de éxito previo.
 
-Se mantiene el esquema 1. La v0.7.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.6.1 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cuatro skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
+Se mantiene el esquema 1. La v0.8.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.7.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cinco skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
 
 ## Empezar sin un prompt especial
 

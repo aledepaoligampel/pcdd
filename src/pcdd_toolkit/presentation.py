@@ -168,7 +168,8 @@ class Presentation:
         elif command == 'doctor':
             safe_print(self.styled(self.text('healthy', version=data['installed']), 'success'))
             for warning in data['warnings']:
-                safe_print(self.styled(self.text('gate_warning'), 'warning'))
+                key = 'specs_warning' if warning.startswith('Living specs') else 'gate_warning'
+                safe_print(self.styled(self.text(key), 'warning'))
         elif command in ('rollback', 'recover'):
             safe_print(self.styled(self.text('restored'), 'success'))
         elif command == 'new':
@@ -180,6 +181,10 @@ class Presentation:
             self.gate(data)
         elif command == 'risk':
             self.risk(data)
+        elif command == 'specs':
+            self.specs(data)
+        elif command == 'stats':
+            self.stats(data)
         elif command == 'status' and 'changes' in data:
             self.overview(data)
         elif command == 'status':
@@ -207,6 +212,42 @@ class Presentation:
             safe_print('  ' + path)
         if data['rules_changed']:
             safe_print(self.styled(self.text('risk_rules_changed'), 'warning'))
+
+    def specs(self, data):
+        if not data['specs']:
+            safe_print(self.styled(self.text('specs_none'), 'secondary'))
+        width = max([len(item['module']) for item in data['specs']] or [0])
+        for item in data['specs']:
+            safe_print('  ' + item['module'].ljust(width) + '  ' + self.text(
+                'specs_module', rules=item['rules'], removed=item['removed'],
+                unconfirmed=item['unconfirmed'], lines=item['lines']))
+        for item in data['problems']:
+            safe_print(self.styled(self.text('specs_' + item['problem'], file=item['file'],
+                                             detail=item['detail']), 'error'))
+        for item in data['warnings']:
+            safe_print(self.styled(self.text('specs_' + item['warning'], file=item['file'],
+                                             detail=item['detail']), 'warning'))
+        if data['skipped']:
+            safe_print(self.styled(self.text('specs_skipped', names=', '.join(data['skipped'])),
+                                   'warning'))
+
+    def stats(self, data):
+        def count(value):
+            return self.text('stats_unknown') if value is None else f'{value:,}'.replace(',', self.text('thousands'))
+        if not data['sessions']:
+            safe_print(self.styled(self.text('stats_none'), 'secondary'))
+        for total in data['totals']:
+            tokens = {field: count(value) for field, value in total['tokens'].items()}
+            safe_print('  ' + self.styled(total['client'], 'brand') + '  ' +
+                       self.text('stats_total', sessions=total['sessions'], **tokens))
+            if total['without_usage']:
+                safe_print('  ' + self.styled(self.text('stats_without_usage', count=total['without_usage']), 'warning'))
+        for source in data['sources']:
+            if source['status'] != 'read':
+                safe_print(self.styled(self.text('stats_' + source['status'], client=source['client'],
+                                                 path=source['path']), 'secondary'))
+        if data['sessions']:
+            safe_print(self.styled(self.text('stats_hint'), 'secondary'))
 
     def overview(self, data):
         if not data['changes']:
@@ -289,7 +330,7 @@ def build_parser(ui, version):
     parser.add_argument('--version', action=Version, nargs=0, help=ui.text('version_help'))
     parser.add_argument('--project', default='.', help=ui.text('project_help'))
     subs = parser.add_subparsers(dest='command', required=True)
-    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'language'):
+    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'specs', 'stats', 'language'):
         child = subs.add_parser(command, help=ui.text('command_' + command),
                                 description=ui.text('command_' + command))
         if command in ('init', 'update'):
@@ -304,6 +345,10 @@ def build_parser(ui, version):
             child.add_argument('--database', action='store_true', help=ui.text('database_help'))
         elif command == 'risk':
             child.add_argument('--base', help=ui.text('base_help'))
+        elif command == 'stats':
+            child.add_argument('--since', help=ui.text('since_help'))
+            child.add_argument('--change', help=ui.text('stats_change_help'))
+            child.add_argument('--csv', action='store_true', help=ui.text('csv_help'))
         elif command == 'language':
             child.add_argument('language', nargs='?', choices=['es', 'en', 'auto'],
                                help=ui.text('preference_help'))

@@ -33,7 +33,9 @@ PCDD uses specifications and adapts process to the work. Its concrete choices ar
 ## What's included
 
 - **Codex, Claude Code, and Antigravity adapters**, installed in the target project.
-- **Four skills:** `pcdd-work`, `pcdd-review`, `pcdd-commit`, and `pcdd-commit-review`.
+- **Five skills:** `pcdd-work`, `pcdd-review`, `pcdd-commit`, `pcdd-commit-review`, and `pcdd-specs`.
+- **Living specs (optional):** one short file per module with the business rules in force, checked by `pcdd specs`.
+- **Usage without extra steps:** `pcdd stats` reads the token counters that Claude Code and Codex already log for the project; the agent runs nothing to produce them.
 - **Installation and maintenance:** preview changes, check an installation, update managed files, and recover or roll back transactions.
 - **Change records:** specifications, task states, verification evidence, and continuation notes.
 - **Progress:** task counts per change, available as human-readable output or JSON.
@@ -89,6 +91,6 @@ PCDD is released under the [MIT License](LICENSE).
 
 ## Current scope
 
-PCDD v0.7 is an early toolkit. Antigravity installation is covered by CLI tests, with a discovery and continuation pilot in Antigravity CLI. Behavior in the graphical IDE has not been verified; check discovery in the client you use. The CLI manages files and records; the instructions guide agent behavior. It does not technically enforce every workflow rule or guarantee that a model follows it.
+PCDD v0.8 is an early toolkit. Antigravity installation is covered by CLI tests, with a discovery and continuation pilot in Antigravity CLI. Behavior in the graphical IDE has not been verified; check discovery in the client you use. The CLI manages files and records; the instructions guide agent behavior. It does not technically enforce every workflow rule or guarantee that a model follows it.
 
 Task counts measure completed tasks, not effort. Project checks and human acceptance remain necessary.

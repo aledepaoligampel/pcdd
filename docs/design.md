@@ -23,7 +23,7 @@ Las instrucciones para agentes, las plantillas fuente y los bloques administrado
 
 La plantilla nueva usa `Continuation`. Los documentos existentes conservan sus encabezados, incluyendo `Continuación`; el agente reconoce su función sin migrarlos. `## Tasks` y la sintaxis de tareas permanecen estables porque el CLI los interpreta. El descubrimiento inicial busca documentación pertinente por su contenido y función, sin requerir un nombre de archivo de handoff ni crear documentos solo para cumplir un nombre.
 
-Cuatro skills: trabajo sustancial (`pcdd-work`), revisión independiente (`pcdd-review`), commit coherente (`pcdd-commit`) y organización de commits (`pcdd-commit-review`). No equivalen a subagentes ni se cargan por rutina. El contexto de continuación contiene próximo paso, bloqueo y evidencia vigente; no duplica todo el Log.
+Cinco skills: trabajo sustancial (`pcdd-work`), revisión independiente (`pcdd-review`), commit coherente (`pcdd-commit`), organización de commits (`pcdd-commit-review`) y specs vivas (`pcdd-specs`, desde v0.8). No equivalen a subagentes ni se cargan por rutina. El contexto de continuación contiene próximo paso, bloqueo y evidencia vigente; no duplica todo el Log.
 
 Specs: cita original y criterio verificable, distinguiendo requisitos del usuario de propuestas del agente. Las reglas heredadas no se adoptan automáticamente.
 
@@ -40,6 +40,10 @@ Cuando la sesión expone herramientas de tareas nativas, el agente las usa como 
 El encabezado muestra solo el conteo, por ejemplo: «PCDD · 4/6 tareas completadas», obtenido con `pcdd status <change>`. El cociente cuenta tareas; no mide esfuerzo ni predice tiempo restante.
 
 PCDD no mide tiempo de trabajo. El registro de intervalos (`pcdd time`) se eliminó porque aportaba poco y obligaba al agente a ejecutar comandos y cargar instrucciones en cada sesión. Los archivos `.pcdd/time/*.json` existentes no se leen ni se borran.
+
+## Consumo (`pcdd stats`)
+
+La medición es pasiva: el CLI lee los registros que cada cliente ya guarda y no pide nada al agente, para no repetir el costo de `pcdd time`. No hay almacén propio (`.pcdd/metrics/`): la fuente son los registros del proveedor, y exportar es responsabilidad de quien quiera conservar una serie. Las definiciones se normalizan (la entrada incluye la caché; la salida incluye el razonamiento) y lo que el proveedor no informa queda en `null`. El vínculo con un change es aproximado, por las rutas que el agente nombró. Antigravity queda sin soporte hasta que exponga contadores en un formato legible.
 
 ## Límites del piloto
 

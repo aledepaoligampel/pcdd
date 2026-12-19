@@ -11,7 +11,7 @@ import unittest
 
 CLI = Path(__file__).resolve().parents[1] / 'pcdd.py'
 PACKAGE = CLI.parent / 'src' / 'pcdd_toolkit'
-SKILLS = ('pcdd-work', 'pcdd-review', 'pcdd-commit', 'pcdd-commit-review')
+SKILLS = ('pcdd-work', 'pcdd-review', 'pcdd-commit', 'pcdd-commit-review', 'pcdd-specs')
 CURRENT = subprocess.run([sys.executable, str(CLI), '--version'], capture_output=True,
                          text=True, check=True).stdout.split()[-1]
 
@@ -46,6 +46,16 @@ class AntigravityTests(unittest.TestCase):
         with (target / 'src/pcdd_toolkit/assets/core.md').open('ab') as stream:
             stream.write(b'\nUpdated instructions for testing.\n')
         return target / 'pcdd.py'
+
+    def as_installed_by(self, version):
+        # An earlier release wrote its own inventory, without the skills added later.
+        path = self.root / '.pcdd/installation.json'
+        manifest = json.loads(path.read_text())
+        manifest['version'] = version
+        for name in [name for name in manifest['files'] if '/pcdd-specs/' in name]:
+            del manifest['files'][name]
+            (self.root / name).unlink()
+        path.write_text(json.dumps(manifest))
 
     def test_selected_adapters_share_files_and_remain_idempotent(self):
         adapters = ('codex', 'claude', 'antigravity')
@@ -132,10 +142,7 @@ class AntigravityTests(unittest.TestCase):
 
     def test_legacy_03_upgrade_preserves_selection_and_rolls_back(self):
         self.run_cli('init', '--adapters', 'codex,claude')
-        path = self.root / '.pcdd/installation.json'
-        manifest = json.loads(path.read_text())
-        manifest['version'] = '0.3.0'
-        path.write_text(json.dumps(manifest))
+        self.as_installed_by('0.3.0')
         before = self.snapshot()
         self.run_cli('doctor')
         self.run_cli('update', '--dry-run')
@@ -155,10 +162,7 @@ class AntigravityTests(unittest.TestCase):
                 self.root.mkdir()
                 self.run_cli('init', '--adapters', selection)
                 self.run_cli('new', 'example')
-                path = self.root / '.pcdd/installation.json'
-                manifest = json.loads(path.read_text())
-                manifest['version'] = '0.4.0'
-                path.write_text(json.dumps(manifest))
+                self.as_installed_by('0.4.0')
                 before = self.snapshot()
                 self.assertEqual(self.run_cli('doctor')['installed'], '0.4.0')
                 self.run_cli('status', 'example')

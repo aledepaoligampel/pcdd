@@ -11,6 +11,8 @@ import tempfile
 from contextlib import contextmanager
 from . import __version__
 from .checks import CheckError, risk_floor, run_gate, valid_settings
+from .specs import specs_report
+from .stats import stats_csv, stats_report
 from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
 
 VERSION = __version__
@@ -18,10 +20,10 @@ ASSETS = Path(__file__).resolve().parent / 'assets'
 BEGIN, END = '<!-- pcdd:begin -->', '<!-- pcdd:end -->'
 INTERNAL = {'.pcdd/installation.json', '.pcdd/config.json'}
 LEGACY_SKILLS = ('pcdd-work', 'pcdd-review')
-SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
+COMMIT_SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
+SKILLS = COMMIT_SKILLS + ('pcdd-specs',)
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
-                  '0.3.0': SKILLS, '0.4.0': SKILLS, '0.5.0': SKILLS, '0.6.0': SKILLS, '0.6.1': SKILLS,
-                  '0.7.0': SKILLS,
+                  **{version: COMMIT_SKILLS for version in ('0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.6.1', '0.7.0')},
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
@@ -220,6 +222,10 @@ def install(project, args):
             desired[f'{folder}/skills/{skill}/SKILL.md'] = (ASSETS / 'skills' / skill / 'SKILL.md').read_bytes()
     owned = previous['files'] if previous else {}
     for name in desired:
+        # A file where a folder must go would fail halfway through the writes.
+        for parent in list(project.path(name).parents)[:len(Path(name).parts) - 1]:
+            if parent.exists() and not parent.is_dir():
+                raise Conflict('Unowned file already exists: ' + str(parent.relative_to(project.root)))
         if name not in ('AGENTS.md', 'CLAUDE.md') and name not in owned and project.read(name) is not None:
             raise Conflict('Unowned file already exists: ' + name)
     if not previous:
@@ -371,13 +377,31 @@ def main():
 
 def run_project(args, ui):
     project = Project(args.project)
-    readonly = getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk')
+    readonly = getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
     if args.command == 'gate':
         # No lock or animation: it can take minutes and shows its commands' own output.
         report = run_gate(project.root, settings(project), args.database, args.force, ui.machine)
         ui.result('gate', report)
         if report['result'] == 'failed':
             raise SystemExit(1)
+        return
+    if args.command == 'specs':
+        project.pending()
+        installation(project)
+        report = specs_report(project)
+        ui.result('specs', report)
+        if report['problems']:
+            raise SystemExit(1)
+        return
+    if args.command == 'stats':
+        installation(project)
+        if args.change is not None:
+            change_path(args.change)
+        report = stats_report(project.root, args.since, args.change)
+        if args.csv and not ui.machine:
+            sys.stdout.write(stats_csv(report))
+        else:
+            ui.result('stats', report)
         return
     if args.command in ('init', 'update'):
         ui.logo()
@@ -396,9 +420,11 @@ def run_project(args, ui):
             config = project.load('.pcdd/config.json')
             if not config or not valid_settings(config):
                 raise Conflict('Invalid project configuration')
+            warnings = [] if config['gate'] else ['Configure project gate before committing']
+            if specs_report(project)['problems']:
+                warnings.append('Living specs have problems; run pcdd specs')
             return {'installed': manifest['version'], 'cli': VERSION,
-                              'adapters': manifest['adapters'],
-                              'warnings': [] if config['gate'] else ['Configure project gate before committing']}
+                    'adapters': manifest['adapters'], 'warnings': warnings}
         elif args.command == 'new':
             project.pending()
             installation(project)

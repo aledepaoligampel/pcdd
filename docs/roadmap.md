@@ -4,6 +4,9 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| usage-stats | `pcdd stats` lee el consumo de tokens que Claude Code y Codex ya registran, sin pasos del agente | Implementado sobre la rama de 0.8.0; contadores conciliados con registros reales; sin aceptación |
+| instruction-guards | Tres líneas en las skills: revisión pendiente, consumidores de lo compartido y prevención de un defecto repetido | Redactado; efecto sin medir, queda para el benchmark con grupo de control |
+| living-specs | Specs vivas opcionales por módulo (`pcdd/specs/`), `pcdd specs` para validar su estructura y skill `pcdd-specs` para armarlas desde los changes anteriores y el código | En curso para 0.8.0; implementado y con dos pilotos: lectura entre 10 % y 20 % menor, sin mejora de calidad medida; sin aceptación |
 | gate-receipts | `pcdd gate` no repite un gate ya aprobado sobre el mismo contenido, `pcdd risk` fija un nivel mínimo según las rutas e instrucciones más cortas | Implementado en 0.7.0; comparado con 0.6.1 en tres cambios reales de erp: tiempo similar, algo más de tokens y menos defectos |
 | three-risk-levels | Riesgo bajo, medio y alto: revisión acotada para lo que puede dar un resultado equivocado | Implementado en 0.6.1; comparado con 0.5.0 y 0.6.0 en un cambio real, con evaluación a ciegas |
 | proportional-tests | Tests proporcionales, alto riesgo según el efecto de la falla, pruebas del verificador descartables y reutilización de verificaciones | Implementado; gate y revisión independiente; aceptación pendiente |
