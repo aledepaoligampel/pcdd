@@ -5,7 +5,7 @@ description: Independently review a medium- or high-risk PCDD change before comm
 
 # PCDD Review
 
-A review needs a fresh agent that did not write the change. If none is available, report it and stop the commit; do not simulate it yourself.
+A review needs a fresh agent that did not write the change. If none is available, report it, mark the task blocked (`!`) in the change document as pending review, and stop the commit; do not simulate it yourself. A passing gate does not replace the review.
 
 ## Launch
 

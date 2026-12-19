@@ -11,7 +11,7 @@ Follow `.pcdd/core.md`; read it if you have not. Use `pcdd --json` to read CLI r
 
 Create it with `pcdd new <name>`. The CLI reads `## Tasks`: keep that heading, put only tasks there, and use `- [ ] T1 (S1) description`, with a space for pending, `>` in progress, `!` blocked, or `x` completed, and unique IDs. Write the rest in the project's language and keep the headings of existing documents.
 
-- **Specs (S#):** the user's quotation, verifiable behavior, and acceptance criterion. Mark agent proposals and inherited rules as such. Name the few behaviors worth protecting and where each is tested; a spec does not need its own test file.
+- **Specs (S#):** the user's quotation, verifiable behavior, and acceptance criterion. Mark agent proposals and inherited rules as such. Name the few behaviors worth protecting and where each is tested; a spec does not need its own test file. If the project keeps living specs in `pcdd/specs/`, say which rule each spec touches and update them as the `pcdd-specs` skill describes.
 - **Tasks (T#):** linked to S#. Complete one when it meets its criterion and has evidence.
 - **Evidence:** what was checked and on what, in a few lines. No raw output.
 - **Continuation:** next concrete action, blocker, and what is unverified.
@@ -22,9 +22,10 @@ If the project has a roadmap, it tracks features; this document tracks tasks. Do
 ## Work
 
 1. Recover the scope from project documents. Draft specs, separate confirmed decisions from proposals, and get approval before coding.
-2. Implement one task at a time. Update the document once, when the task is finished, with its state, evidence, and continuation.
-3. When a task changes state, tell the user in one or two lines: the count from `pcdd status <name>`, what finished, and what follows or blocks. If the client has a native task list, mirror the tasks there with their IDs; the document stays the source.
-4. At delivery, report behavior, checks, remaining risks, and how the user can try it. Acceptance stays pending until they confirm.
+2. Before you edit something that other code uses, such as a shared function, a schema, or a contract, search for its consumers. Note in the document which ones you confirmed and which you only suspect, and the check that covers each. If you cannot tell which tests reach them, run more and say why.
+3. Implement one task at a time. Update the document once, when the task is finished, with its state, evidence, and continuation.
+4. When a task changes state, tell the user in one or two lines: the count from `pcdd status <name>`, what finished, and what follows or blocks. If the client has a native task list, mirror the tasks there with their IDs; the document stays the source.
+5. At delivery, report behavior, checks, remaining risks, and how the user can try it. Acceptance stays pending until they confirm. If the review, the verification, or the user found a defect that this project had already fixed before, propose one prevention: a regression test, else a check in the gate, else a convention in the project instructions. Apply it only when the user approves.
 
 ## Save and resume
 
