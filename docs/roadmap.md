@@ -4,9 +4,11 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
-| usage-stats | `pcdd stats` lee el consumo de tokens que Claude Code y Codex ya registran, sin pasos del agente | Implementado sobre la rama de 0.8.0; contadores conciliados con registros reales; sin aceptación |
-| instruction-guards | Tres líneas en las skills: revisión pendiente, consumidores de lo compartido y prevención de un defecto repetido | Redactado; efecto sin medir, queda para el benchmark con grupo de control |
-| living-specs | Specs vivas opcionales por módulo (`pcdd/specs/`), `pcdd specs` para validar su estructura y skill `pcdd-specs` para armarlas desde los changes anteriores y el código | En curso para 0.8.0; implementado y con dos pilotos: lectura entre 10 % y 20 % menor, sin mejora de calidad medida; sin aceptación |
+| pending-reviews | Una revisión que no se pudo hacer queda registrada: tarea bloqueada o, sin documento de change, una línea en `pcdd/reviews.md` que `pcdd status` lista. Un cambio chico actualiza la spec viva sin documento de change | Implementado en 0.8.0; medido en el benchmark propio y con revisión independiente; aceptación por uso pendiente |
+| cli-hints | `pcdd specs` avisa de un origen que no existe y `pcdd status` dice por qué omitió un documento | Implementado en 0.8.0; aceptación por uso pendiente |
+| usage-stats | `pcdd stats` lee el consumo de tokens que Claude Code y Codex ya registran, sin pasos del agente | Implementado en 0.8.0; contadores conciliados con registros reales y revisión independiente; aceptación por uso pendiente |
+| instruction-guards | Tres líneas en las skills: revisión pendiente, consumidores de lo compartido y prevención de un defecto repetido | Implementado en 0.8.0; la línea de consumidores se vio aplicada en un piloto, el resto sin medir |
+| living-specs | Specs vivas opcionales por módulo (`pcdd/specs/`), `pcdd specs` para validar su estructura y skill `pcdd-specs` para armarlas desde los changes anteriores y el código | Implementado en 0.8.0; dos pilotos y un benchmark propio: lectura entre 10 % y 20 % menor, sin mejora de calidad medida; aceptación por uso pendiente |
 | gate-receipts | `pcdd gate` no repite un gate ya aprobado sobre el mismo contenido, `pcdd risk` fija un nivel mínimo según las rutas e instrucciones más cortas | Implementado en 0.7.0; comparado con 0.6.1 en tres cambios reales de erp: tiempo similar, algo más de tokens y menos defectos |
 | three-risk-levels | Riesgo bajo, medio y alto: revisión acotada para lo que puede dar un resultado equivocado | Implementado en 0.6.1; comparado con 0.5.0 y 0.6.0 en un cambio real, con evaluación a ciegas |
 | proportional-tests | Tests proporcionales, alto riesgo según el efecto de la falla, pruebas del verificador descartables y reutilización de verificaciones | Implementado; gate y revisión independiente; aceptación pendiente |
@@ -23,4 +25,4 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 | antigravity | Adaptador seleccionable, rutas compartidas y compatibilidad v0.4 | Completado y aceptado; 53 tests y dos revisiones PASS; piloto en Antigravity CLI satisfactorio |
 | public-readme | README público en inglés, documentación y nueva publicación privada sin historial anterior | Completado y aceptado; README en inglés, 53 tests y dos revisiones PASS; repositorio privado recreado con un único commit raíz |
 
-El repositorio es público; todavía no hay paquete en un registro. El paquete se instala desde el repositorio Git con uv o pipx.
+El repositorio es público. El paquete se publica en PyPI como `pcdd` y el lanzador en npm como `@pcdd-dev/cli`, con la misma versión.
