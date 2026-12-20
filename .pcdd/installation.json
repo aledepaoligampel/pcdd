@@ -1,22 +1,22 @@
 {
   "schema": 1,
-  "version": "0.8.0",
+  "version": "0.8.1",
   "adapters": [
     "codex",
     "claude"
   ],
   "files": {
-    ".pcdd/core.md": "fd7cc5c2862c168dca6dbdf4d74ba8ef1b40001301ac4a919eea6f1456ac9603",
+    ".pcdd/core.md": "50e2c53d8bb8748a99d49015d6a089f36b6f95f25657784eb84942d914a58927",
     "AGENTS.md": "2553194101e959b46d97389ffdc3bfa701d7c7021c78ca840a2bd7aa4c149790",
     "CLAUDE.md": "5eba5f9929c82148d08422ba73176c19f69289a1709b187838242bef735f4dda",
-    ".agents/skills/pcdd-work/SKILL.md": "98c9be7be83243a9ab2514a0ed67453930229067246571d2a6cb5a622a8dc401",
-    ".agents/skills/pcdd-review/SKILL.md": "b271b4544913bdba897c75d72022ec3f5ec801f4bd4e4a20209b0ab92b1d4fb7",
-    ".agents/skills/pcdd-commit/SKILL.md": "1038e69f8b807a3586c816df6b79eadd82a7760b8c6d0599efd47735f8b11097",
+    ".agents/skills/pcdd-work/SKILL.md": "946d1544f4d0303cb8349a4fcf05009a5a292056b83d35bcb1ae50474b3bfc89",
+    ".agents/skills/pcdd-review/SKILL.md": "db51e63b807613e605f784e279d62c3717b0f391be30eddd4da9d2c8ab953af8",
+    ".agents/skills/pcdd-commit/SKILL.md": "61aad3ed6a0913784f3f3d61073543ccfe309c190f2f741b785bc8eed2b907de",
     ".agents/skills/pcdd-commit-review/SKILL.md": "1ea04a5f501fdcae039826205f977e9b04d664f0678c58ceb08ef46dc27d3387",
     ".agents/skills/pcdd-specs/SKILL.md": "d44f2aee96c0a67705b54376d84c99e8715823db4d820d9417e077ef0a38b321",
-    ".claude/skills/pcdd-work/SKILL.md": "98c9be7be83243a9ab2514a0ed67453930229067246571d2a6cb5a622a8dc401",
-    ".claude/skills/pcdd-review/SKILL.md": "b271b4544913bdba897c75d72022ec3f5ec801f4bd4e4a20209b0ab92b1d4fb7",
-    ".claude/skills/pcdd-commit/SKILL.md": "1038e69f8b807a3586c816df6b79eadd82a7760b8c6d0599efd47735f8b11097",
+    ".claude/skills/pcdd-work/SKILL.md": "946d1544f4d0303cb8349a4fcf05009a5a292056b83d35bcb1ae50474b3bfc89",
+    ".claude/skills/pcdd-review/SKILL.md": "db51e63b807613e605f784e279d62c3717b0f391be30eddd4da9d2c8ab953af8",
+    ".claude/skills/pcdd-commit/SKILL.md": "61aad3ed6a0913784f3f3d61073543ccfe309c190f2f741b785bc8eed2b907de",
     ".claude/skills/pcdd-commit-review/SKILL.md": "1ea04a5f501fdcae039826205f977e9b04d664f0678c58ceb08ef46dc27d3387",
     ".claude/skills/pcdd-specs/SKILL.md": "d44f2aee96c0a67705b54376d84c99e8715823db4d820d9417e077ef0a38b321"
   }

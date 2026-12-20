@@ -5,7 +5,7 @@ description: Define, implement, or resume a substantial change in a PCDD project
 
 # PCDD Work
 
-Follow `.pcdd/core.md`; read it if you have not. Use `pcdd --json` to read CLI results. If the CLI is missing, say so and keep the document by hand.
+Follow `.pcdd/core.md`; read it if you have not. Read the CLI's plain output; add `--json` only when you need a field it does not print. If the CLI is missing, say so and keep the document by hand.
 
 ## The document
 
