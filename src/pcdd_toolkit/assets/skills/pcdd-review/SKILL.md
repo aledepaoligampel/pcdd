@@ -28,7 +28,7 @@ Include this in the reviewer's prompt:
 
 ## Close
 
-Fix the reproduced defects, and nothing else; offer other ideas to the user instead of doing them. Keep a probe only as the regression test of a defect, merged into the existing test of that behavior. Then run `pcdd gate`.
+Fix the reproduced defects, and nothing else; offer other ideas to the user instead of doing them. When the review has passed and its fixes are in, run `pcdd review --pass "who reviewed and what was fixed"`, with `--change <name>` if there is a change document. It records exactly the content that was reviewed and writes the line in `pcdd/reviews.md`. Before committing, `pcdd review` must answer `passed`. `stale` names what changed after the review: get a short pass over it and record that one. Without Git there is no content to identify: write `Review: PASS, who reviewed and what was fixed` in the change document, or as a closed line in `pcdd/reviews.md`. Keep a probe only as the regression test of a defect, merged into the existing test of that behavior. Then run `pcdd gate`.
 
 A fix can break something nearby. Unless it is trivial, ask the same reviewer for one short pass over the fixes only. If the review shows a higher risk, move to that level.
 

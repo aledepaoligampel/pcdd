@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from . import __version__
 from .checks import CheckError, risk_floor, run_gate, valid_settings
 from .specs import prose, specs_report
+from .reviews import record_review, review_state
 from .stats import stats_csv, stats_report
 from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
 
@@ -24,6 +25,7 @@ COMMIT_SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
 SKILLS = COMMIT_SKILLS + ('pcdd-specs',)
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
                   **{version: COMMIT_SKILLS for version in ('0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.6.1', '0.7.0')},
+                  '0.8.0': SKILLS,
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
@@ -342,11 +344,39 @@ def pending_reviews(project, problems):
     return pending
 
 
+def recorded(project, name):
+    """True when `pcdd review --pass --change name` wrote the review of this change in the ledger."""
+    try:
+        ledger = (project.read('pcdd/reviews.md') or b'').decode('utf-8-sig')
+    except (Conflict, ValueError, OSError):
+        return False
+    return bool(re.search(r'(?m)^- \[x\] .*Review: PASS, .*\(change ' + re.escape(name) + r'; ', ledger))
+
+
+def review_gap(project, name):
+    """The risk of a finished change that asks for a review and records no review that passed, else None.
+
+    Only what the document states is read: a risk written another way, as older documents do, is
+    not judged. A review counts when its name is followed by PASS, whatever the markup around them."""
+    try:
+        text = '\n'.join(prose(project.read(change_path(name)).decode('utf-8-sig')))
+    except (Conflict, ValueError, OSError, AttributeError):
+        return None
+    risk = re.search(r'(?im)^[^\w\n]*(?:risk|riesgo)[^\w\n]*:[^\w\n]*(medium|high|medio|alto)\b', text)
+    # The review itself has to say PASS, in capitals and right after its name: "Review: PASS",
+    # "**Review**: PASS", "| Review | PASS", or a Review heading with PASS below it. A passing gate
+    # on the same line, or tests that pass, are not the review.
+    passed = re.search(r'(?m)(?i:\b(?:review|revisi[oó]n)\b)[^\w\n]*(?:\n+[^\w\n]*)?PASS\b', text)
+    if not risk or passed or recorded(project, name):
+        return None
+    return {'medio': 'medium', 'alto': 'high'}.get(risk[1].lower(), risk[1].lower())
+
+
 def overview(project):
     folder = project.path('pcdd/changes')
     names = sorted(path.stem for path in folder.glob('*.md')
                    if re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', path.stem)) if folder.is_dir() else []
-    changes, skipped, problems = [], [], []
+    changes, skipped, problems, unreviewed = [], [], [], []
     for name in names:
         try:
             tasks = progress(project, name)
@@ -357,13 +387,17 @@ def overview(project):
             continue
         states = {task: data['state'] for task, data in tasks.items()}
         if all(state == 'x' for state in states.values()):
+            risk = states and review_gap(project, name)
+            if risk:
+                unreviewed.append({'change': name, 'risk': risk})
             continue
         changes.append({'change': name,
                         'completed': sum(state == 'x' for state in states.values()),
                         'total': len(states),
                         'active': [task for task, state in states.items() if state == '>'],
                         'blocked': [task for task, state in states.items() if state == '!']})
-    return {'changes': changes, 'skipped': skipped, 'problems': problems, 'reviews': pending_reviews(project, problems)}
+    return {'changes': changes, 'skipped': skipped, 'problems': problems,
+            'reviews': pending_reviews(project, problems), 'unreviewed': unreviewed}
 
 
 def status(project, args):
@@ -415,7 +449,8 @@ def main():
 
 def run_project(args, ui):
     project = Project(args.project)
-    readonly = getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
+    readonly = (getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
+                or (args.command == 'review' and args.note is None))
     if args.command == 'gate':
         # No lock or animation: it can take minutes and shows its commands' own output.
         report = run_gate(project.root, settings(project), args.database, args.force, ui.machine)
@@ -472,7 +507,34 @@ def run_project(args, ui):
             project.write(name, (ASSETS / 'change.md').read_bytes().replace(b'{{name}}', args.change.encode()))
             return {'path': name}
         elif args.command == 'risk':
-            return risk_floor(project.root, settings(project), args.base)
+            report = risk_floor(project.root, settings(project), args.base)
+            report['review'] = review_state(project.root)
+            # Without declared zones the level is the agent's to set, so the CLI cannot say.
+            # Nor when nothing is uncommitted: what is already committed cannot be compared.
+            report['review_due'] = (None if report['level'] is None or report['review']['state'] == 'clean' else
+                                    report['level'] != 'low' and report['review']['state'] != 'passed')
+            return report
+        elif args.command == 'review':
+            project.pending()
+            installation(project)
+            if args.note is None:
+                return review_state(project.root)
+            if args.change is not None and project.read(change_path(args.change)) is None:
+                raise Conflict('Change document not found')
+            # One line, with nothing in it that the ledger reads as a checkbox.
+            note = ' '.join(args.note.split()).replace('[', '(').replace(']', ')')
+            if not note:
+                raise Conflict('A review needs a note: who reviewed and what was fixed')
+
+            def write_line(report):
+                # The ledger keeps what a person reads later; the receipt keeps the exact content.
+                ledger = (project.read('pcdd/reviews.md') or b'').decode('utf-8-sig')
+                about = ('change ' + args.change + '; ' if args.change else '') + \
+                    str(report['files']) + (' file; ' if report['files'] == 1 else ' files; ') + report['id']
+                line = '- [x] ' + report['reviewed_at'][:10] + ' Review: PASS, ' + note + ' (' + about + ')\n'
+                project.write('pcdd/reviews.md',
+                              (ledger + ('' if not ledger or ledger.endswith('\n') else '\n') + line).encode())
+            return record_review(project.root, note, write_line)
         else:
             return status(project, args)
     with ui.step(args.command):

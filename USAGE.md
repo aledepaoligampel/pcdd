@@ -90,9 +90,22 @@ La [documentación oficial de Claude Code](https://code.claude.com/docs/en/tools
 
 ### Changes activos y status line
 
-`pcdd status` sin nombre lista los changes con tareas pendientes, en curso o bloqueadas, con su conteo y las tareas activas (`◐`) y bloqueadas (`✕`). Los documentos cuyo `## Tasks` no se puede leer aparecen como omitidos y no interrumpen el listado. Con `--json` devuelve `{"changes": [{"change", "completed", "total", "active", "blocked"}], "skipped": [...], "problems": [{"change", "problem"}]}`; `problems` dice qué corregir en cada documento omitido, y `reviews` lista las revisiones pendientes de trabajo sin documento de change.
+`pcdd status` sin nombre lista los changes con tareas pendientes, en curso o bloqueadas, con su conteo y las tareas activas (`◐`) y bloqueadas (`✕`). Los documentos cuyo `## Tasks` no se puede leer aparecen como omitidos y no interrumpen el listado. Con `--json` devuelve `{"changes": [{"change", "completed", "total", "active", "blocked"}], "skipped": [...], "problems": [{"change", "problem"}]}`; `problems` dice qué corregir en cada documento omitido, `reviews` lista las revisiones pendientes de trabajo sin documento de change, y `unreviewed` los changes completos de riesgo medio o alto sin una revisión anotada en PASS.
 
 Una revisión de riesgo medio o alto que no se pudo hacer queda registrada, no sólo mencionada. Con documento de change, la tarea queda bloqueada (`!`). Sin documento, el agente agrega una línea a `pcdd/reviews.md`, por ejemplo `- [!] medium, item 2: rol cajero`; `pcdd status` la muestra hasta que la revisión se cierra y la línea pasa a `[x]`.
+
+### Recibo de revisión: `pcdd review`
+
+```sh
+pcdd review                                   # ¿lo que hay sin commitear es lo que se revisó?
+pcdd review --pass "un revisor; dos defectos corregidos" --change roles
+```
+
+`--pass` guarda qué contenido vio la revisión: cada archivo que difiere del último commit, nuevos y borrados incluidos, sin contar `pcdd/changes/` ni `pcdd/reviews.md`. También escribe la línea cerrada en `pcdd/reviews.md`, que es lo que queda para leer después. Sin opciones, `pcdd review` responde `passed` si el contenido es exactamente el revisado, `stale` con los archivos que cambiaron después, `none` si este trabajo no se revisó, o `clean` si no hay nada sin commitear. El recibo vive en la carpeta de Git, como el del gate: no se versiona ni se comparte, y deja de aplicar al commitear. No comprueba quién revisó; registra lo que el agente declara.
+
+`pcdd risk` suma `review` y `review_due`: con zonas de riesgo declaradas, dice si el nivel pide una revisión que todavía no cubre este contenido. Sin zonas, `review_due` es `null`, porque el nivel lo fija el agente.
+
+Una revisión también puede anotarse a mano en el documento del change, en una línea propia: `Review: PASS, quién revisó y qué se corrigió`. `pcdd status` avisa de cada change que figura completo, declara `Risk: medium` o `Risk: high` y no tiene `Review` (o «Revisión») seguido de `PASS` en mayúsculas; `Review: pending`, `Review: CHANGES` o un gate en PASS en la misma línea no cuentan. Es un aviso, no un bloqueo, y no juzga los documentos que escriben el riesgo de otra forma; los changes anteriores a la 0.8.1 que sí se revisaron dejan de aparecer al agregarles la línea.
 
 Ese JSON permite mostrar el avance de forma permanente en la [status line de Claude Code](https://code.claude.com/docs/en/statusline). PCDD no modifica la configuración del cliente; si la querés, guardá este script como `~/.claude/pcdd-statusline.sh` (requiere `jq`), hacelo ejecutable y apuntá `statusLine.command` de tu `settings.json` a él:
 
@@ -253,7 +266,7 @@ La bienvenida aparece en init/update. El indicador gira solo durante operaciones
 
 ### Migración de scripts desde v0.1
 
-La salida por defecto ahora es humana. Los scripts y agentes deben agregar `--json`:
+La salida por defecto es humana y es la que leen los agentes: ocupa menos que el JSON para la misma respuesta. Los scripts agregan `--json`, y un agente también cuando necesita un campo que la salida normal no muestra:
 
 ```sh
 pcdd init --dry-run --json
@@ -263,7 +276,7 @@ pcdd status primera-feature --json
 
 Las claves y mensajes de error de máquina permanecen en inglés e independientes del idioma. Errores JSON se escriben en stdout como un único objeto `error` (code/message), con exit code no cero y sin texto adicional en stderr. Help y version también tienen envoltorio JSON al usar --json; el contenido de help está traducido. `acceptance` en status usa el código `requires_user_confirmation`. Los resultados de init/update se emiten solo cuando terminó la operación; una falla no produce un informe de éxito previo.
 
-Se mantiene el esquema 1. La v0.8.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.7.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cinco skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
+Se mantiene el esquema 1. La v0.8.1 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.7.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cinco skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
 
 ## Empezar sin un prompt especial
 

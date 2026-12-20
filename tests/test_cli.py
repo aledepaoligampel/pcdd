@@ -188,7 +188,7 @@ class CliTests(unittest.TestCase):
     def test_status_without_change_lists_active_changes_without_writes(self):
         self.run_cli('init')
         report = json.loads(self.run_cli('status').stdout)
-        self.assertEqual(report, {'changes': [], 'skipped': [], 'problems': [], 'reviews': []})
+        self.assertEqual(report, {'changes': [], 'skipped': [], 'problems': [], 'reviews': [], 'unreviewed': []})
         changes = self.root / 'pcdd/changes'
         changes.mkdir(parents=True)
         documents = {
@@ -216,6 +216,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(report['skipped'], expected_skipped)
         report['skipped'] = ['legacy', 'untitled']
         self.assertEqual(report.pop('reviews'), [])
+        self.assertEqual(report.pop('unreviewed'), [])
         # Each skipped document says what to fix.
         self.assertEqual(report.pop('problems')[:2], [
             {'change': 'legacy', 'problem': 'Invalid or duplicate task: | ID | Task |'},
@@ -229,6 +230,52 @@ class CliTests(unittest.TestCase):
             ],
             'skipped': ['legacy', 'untitled'],
         })
+
+    def test_status_warns_about_finished_risky_changes_without_a_review_line(self):
+        self.run_cli('init')
+        changes = self.root / 'pcdd/changes'
+        changes.mkdir(parents=True)
+        done = '\n## Tasks\n- [x] T1 (S1) Done\n'
+        documents = {
+            # Finished, high risk, and the review is only mentioned in passing: nothing says it happened.
+            'viewer': 'Risk: high, item 2 (access)' + done + '## Continuation\nRevisión individual por alcance del ejercicio.\n',
+            'spanish': '**Riesgo:** medio, ítem 3' + done,
+            'reviewed': 'Risk: high, item 2 (access)' + done + '## Evidence\n- Review: PASS, one reviewer, two defects fixed.\n',
+            'low': 'Risk: none' + done,
+            'older': 'Risk: item 3 (a public command changes)' + done,
+            'open': 'Risk: high, item 1' + '\n## Tasks\n- [x] T1 Done\n- [!] T2 Review pending\n',
+            'example': '```\nRisk: high, item 1\n```\nRisk: none' + done,
+            # A review line that does not say PASS is not a closed review.
+            'pending': 'Risk: high, item 1' + done + '## Evidence\n' + 'Review: pending, no fresh agent was available\n',
+            'changes': 'Risk: medium, item 3' + done + '## Evidence\n' + 'Review: CHANGES, two defects not yet fixed\n',
+            'empty': 'Risk: medium, item 3' + done + '## Evidence\n' + 'Review:\nSomething else passed, as in PASS.\n',
+            # The same record written the other ways people write it.
+            'bold': 'Risk: high, item 1' + done + '## Evidence\n' + '**Review**: PASS, one reviewer\n',
+            'table': 'Risk: high, item 1' + done + '## Evidence\n' + '| Review | PASS, reviewer X |\n',
+            'heading': 'Risk: high, item 1' + done + '## Review\n\nPASS, two reviewers.\n',
+            'task': 'Risk: high, item 1\n## Tasks\n- [x] T1 (S1) Done\n- [x] T2 (S1) Independent review: PASS by one reviewer\n',
+            # PASS has to follow the review itself: a passing gate, or tests that pass, are not the review.
+            'gate': 'Risk: high, item 1' + done + '## Evidence\n- Review pending, no fresh agent available. Gate: PASS.\n',
+            'lower': 'Risk: high, item 1' + done + '## Evidence\n- Review skipped for now; all tests pass.\n',
+            'negated': 'Risk: medium, item 3' + done + '## Evidence\nReview: did not PASS, two defects open\n',
+            'failed': 'Risk: medium, item 3' + done + '## Evidence\nReview: FAIL. Gate PASS.\n',
+            # A label alone, with the level in a later paragraph, states no risk.
+            'label': 'Risk:\n\nMedium-sized refactor of the reports.' + done,
+        }
+        for name, text in documents.items():
+            (changes / (name + '.md')).write_text('# ' + name + '\n\n## Specs\n\n' + text, encoding='utf-8')
+        before = self.snapshot()
+        report = json.loads(self.run_cli('status').stdout)
+        self.assertEqual([item['change'] for item in report['unreviewed']],
+                         ['changes', 'empty', 'failed', 'gate', 'lower', 'negated', 'pending', 'spanish', 'viewer'])
+        self.assertEqual(report['unreviewed'][-2:], [{'change': 'spanish', 'risk': 'medium'}, {'change': 'viewer', 'risk': 'high'}])
+        self.assertEqual([item['change'] for item in report['changes']], ['open'])
+        self.assertEqual(before, self.snapshot())
+        human = subprocess.run([sys.executable, str(CLI), '--lang', 'en', '--project', str(self.root), 'status'],
+                               capture_output=True, text=True).stdout
+        self.assertIn('viewer (high)', human)
+        self.assertIn('Review: PASS', human)
+        self.assertNotIn('reviewed', human.replace('unreviewed', ''))
 
     def test_status_lists_the_reviews_that_small_work_left_pending(self):
         self.run_cli('init')

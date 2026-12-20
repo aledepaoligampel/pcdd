@@ -181,6 +181,9 @@ class Presentation:
             self.gate(data)
         elif command == 'risk':
             self.risk(data)
+            self.review(data['review'], data['review_due'], data['level'])
+        elif command == 'review':
+            self.review(data, None)
         elif command == 'specs':
             self.specs(data)
         elif command == 'stats':
@@ -212,6 +215,21 @@ class Presentation:
             safe_print('  ' + path)
         if data['rules_changed']:
             safe_print(self.styled(self.text('risk_rules_changed'), 'warning'))
+
+    def review(self, data, due, level=False):
+        tone = {'passed': 'success', 'stale': 'error', 'none': 'warning' if due is not False else 'secondary',
+                'clean': 'secondary'}[data['state']]
+        safe_print(self.styled(self.text('review_' + data['state'], files=data['files'], when=data['reviewed_at']), tone))
+        for name in data['stale']:
+            safe_print('  ' + name)
+        if data.get('unidentified'):
+            safe_print(self.styled(self.text('review_unidentified', names=', '.join(data['unidentified'])), 'secondary'))
+        if due:
+            safe_print(self.styled(self.text('review_due'), 'warning'))
+        elif level is None:
+            safe_print(self.styled(self.text('review_no_zones'), 'secondary'))
+        elif due is False and data['state'] != 'passed':
+            safe_print(self.styled(self.text('review_not_due'), 'secondary'))
 
     def specs(self, data):
         if not data['specs']:
@@ -268,6 +286,9 @@ class Presentation:
                 safe_print('  ' + '  '.join([item['change'].ljust(width),
                                               self.styled(bar, 'brand') + ' ' +
                                               f"{item['completed']}/{item['total']}"] + marks))
+        if data.get('unreviewed'):
+            safe_print(self.styled(self.text('status_unreviewed', names=', '.join(
+                item['change'] + ' (' + item['risk'] + ')' for item in data['unreviewed'])), 'warning'))
         if data.get('reviews'):
             safe_print(self.styled(self.text('status_reviews'), 'warning'))
             for item in data['reviews']:
@@ -340,7 +361,7 @@ def build_parser(ui, version):
     parser.add_argument('--version', action=Version, nargs=0, help=ui.text('version_help'))
     parser.add_argument('--project', default='.', help=ui.text('project_help'))
     subs = parser.add_subparsers(dest='command', required=True)
-    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'specs', 'stats', 'language'):
+    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'review', 'specs', 'stats', 'language'):
         child = subs.add_parser(command, help=ui.text('command_' + command),
                                 description=ui.text('command_' + command))
         if command in ('init', 'update'):
@@ -355,6 +376,9 @@ def build_parser(ui, version):
             child.add_argument('--database', action='store_true', help=ui.text('database_help'))
         elif command == 'risk':
             child.add_argument('--base', help=ui.text('base_help'))
+        elif command == 'review':
+            child.add_argument('--pass', dest='note', metavar='NOTE', help=ui.text('pass_help'))
+            child.add_argument('--change', help=ui.text('review_change_help'))
         elif command == 'stats':
             child.add_argument('--since', help=ui.text('since_help'))
             child.add_argument('--change', help=ui.text('stats_change_help'))

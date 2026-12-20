@@ -4,6 +4,8 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| context-trim | El agente lee la salida en texto del CLI en vez de JSON y lo mínimo de la revisión sube al núcleo | Implementado en 0.8.1; medido antes y después: menos llamadas con `--json`, sin ahorro de tokens demostrado ni pérdida; aceptación por uso pendiente |
+| review-evidence | `pcdd review` guarda qué contenido vio una revisión y dice si lo que se va a commitear es eso; `pcdd status` avisa de un change completo de riesgo medio o alto sin revisión aprobada | Implementado en 0.8.1; con ensayos y revisión independiente; aceptación por uso pendiente |
 | pending-reviews | Una revisión que no se pudo hacer queda registrada: tarea bloqueada o, sin documento de change, una línea en `pcdd/reviews.md` que `pcdd status` lista. Un cambio chico actualiza la spec viva sin documento de change | Implementado en 0.8.0; medido en el benchmark propio y con revisión independiente; aceptación por uso pendiente |
 | cli-hints | `pcdd specs` avisa de un origen que no existe y `pcdd status` dice por qué omitió un documento | Implementado en 0.8.0; aceptación por uso pendiente |
 | usage-stats | `pcdd stats` lee el consumo de tokens que Claude Code y Codex ya registran, sin pasos del agente | Implementado en 0.8.0; contadores conciliados con registros reales y revisión independiente; aceptación por uso pendiente |
