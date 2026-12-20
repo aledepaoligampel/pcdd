@@ -1,20 +1,15 @@
 """PCDD: local, dependency-free project workflow kit."""
-import argparse
-import base64
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sys
-import tempfile
 from contextlib import contextmanager
-from . import __version__
-from .checks import CheckError, risk_floor, run_gate, valid_settings
-from .specs import prose, specs_report
-from .reviews import record_review, review_state
-from .stats import stats_csv, stats_report
+from . import __version__, checks
+from .checks import CheckError, valid_settings
 from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
+
+# Each command loads only the modules it uses: importing them all was a third of a short command.
 
 VERSION = __version__
 ASSETS = Path(__file__).resolve().parent / 'assets'
@@ -25,7 +20,7 @@ COMMIT_SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
 SKILLS = COMMIT_SKILLS + ('pcdd-specs',)
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
                   **{version: COMMIT_SKILLS for version in ('0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.6.1', '0.7.0')},
-                  '0.8.0': SKILLS,
+                  '0.8.0': SKILLS, '0.8.1': SKILLS,
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
@@ -36,14 +31,17 @@ class Conflict(Exception):
 
 
 def digest(data):
+    import hashlib
     return hashlib.sha256(data).hexdigest()
 
 
 def encoded(value):
+    import base64
     return None if value is None else base64.b64encode(value).decode()
 
 
 def decoded(value):
+    import base64
     return None if value is None else base64.b64decode(value, validate=True)
 
 
@@ -98,6 +96,7 @@ class Project:
             path.unlink(missing_ok=True)
             return
         path.parent.mkdir(parents=True, exist_ok=True)
+        import tempfile
         descriptor, filename = tempfile.mkstemp(prefix='.pcdd-write-', dir=path.parent)
         temporary = Path(filename)
         try:
@@ -326,6 +325,7 @@ def pending_reviews(project, problems):
     # People and tools write this file by hand. When in doubt a line is shown: only a clear closing
     # mark hides it, and an entry that cannot be read is said, never dropped. Examples are not entries.
     commented = False
+    from .specs import prose
     for line in prose(text):
         # A comment is a line that starts one, up to the line that ends it; the marks inside an entry are text.
         if commented or line.lstrip().startswith('<!--'):
@@ -359,6 +359,7 @@ def review_gap(project, name):
     Only what the document states is read: a risk written another way, as older documents do, is
     not judged. A review counts when its name is followed by PASS, whatever the markup around them."""
     try:
+        from .specs import prose
         text = '\n'.join(prose(project.read(change_path(name)).decode('utf-8-sig')))
     except (Conflict, ValueError, OSError, AttributeError):
         return None
@@ -451,8 +452,12 @@ def run_project(args, ui):
     project = Project(args.project)
     readonly = (getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
                 or (args.command == 'review' and args.note is None))
+    # Answers remembered by an earlier command in the same process, as in tests, do not carry over.
+    checks.MEMO.clear()
+    checks.remember = readonly
     if args.command == 'gate':
         # No lock or animation: it can take minutes and shows its commands' own output.
+        from .checks import run_gate
         report = run_gate(project.root, settings(project), args.database, args.force, ui.machine)
         ui.result('gate', report)
         if report['result'] == 'failed':
@@ -461,6 +466,7 @@ def run_project(args, ui):
     if args.command == 'specs':
         project.pending()
         installation(project)
+        from .specs import specs_report
         report = specs_report(project)
         ui.result('specs', report)
         if report['problems']:
@@ -470,6 +476,7 @@ def run_project(args, ui):
         installation(project)
         if args.change is not None:
             change_path(args.change)
+        from .stats import stats_csv, stats_report
         report = stats_report(project.root, args.since, args.change)
         if args.csv and not ui.machine:
             sys.stdout.write(stats_csv(report))
@@ -494,6 +501,7 @@ def run_project(args, ui):
             if not config or not valid_settings(config):
                 raise Conflict('Invalid project configuration')
             warnings = [] if config['gate'] else ['Configure project gate before committing']
+            from .specs import specs_report
             if specs_report(project)['problems']:
                 warnings.append('Living specs have problems; run pcdd specs')
             return {'installed': manifest['version'], 'cli': VERSION,
@@ -507,6 +515,8 @@ def run_project(args, ui):
             project.write(name, (ASSETS / 'change.md').read_bytes().replace(b'{{name}}', args.change.encode()))
             return {'path': name}
         elif args.command == 'risk':
+            from .checks import risk_floor
+            from .reviews import review_state
             report = risk_floor(project.root, settings(project), args.base)
             report['review'] = review_state(project.root)
             # Without declared zones the level is the agent's to set, so the CLI cannot say.
@@ -517,6 +527,7 @@ def run_project(args, ui):
         elif args.command == 'review':
             project.pending()
             installation(project)
+            from .reviews import record_review, review_state
             if args.note is None:
                 return review_state(project.root)
             if args.change is not None and project.read(change_path(args.change)) is None:

@@ -2,11 +2,10 @@
 import hashlib
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 
-from .checks import CheckError, DEFAULT_IGNORE, file_state, git, head, matcher, names
+from .checks import CheckError, DEFAULT_IGNORE, file_state, git, head, layout, matcher, names
 
 KEEP = 50
 
@@ -15,10 +14,10 @@ def snapshot(root):
     """State of every file that differs from HEAD, new and deleted ones included, the files that
     cannot be identified by content, and those whose staged version is not the one on disk. The
     documents of a change and the ledger are not the reviewed content."""
-    if git(root, 'rev-parse', '--git-dir') is None:
+    where = layout(root)
+    if where is None:
         raise CheckError('The review check needs a Git repository')
-    top = git(root, 'rev-parse', '--show-toplevel')
-    top = Path(os.path.realpath(os.fsdecode(top.rstrip(b'\n'))))
+    top = where['top']
     start = head(root)
     diff = ('--name-only', '-z', '--no-renames', '--relative', '--ignore-submodules=none')
     staged = git(root, 'diff', '--cached', *diff, start, '--') if start else git(root, 'ls-files', '-z', '--cached')
@@ -61,8 +60,7 @@ def reference(path):
 
 
 def receipts_path(root):
-    folder = git(root, 'rev-parse', '--git-common-dir')
-    return (root / os.fsdecode(folder.rstrip(b'\n'))).resolve() / 'pcdd-review.json'
+    return layout(root)['common_dir'] / 'pcdd-review.json'
 
 
 def load(path):
@@ -78,7 +76,7 @@ def review_state(root):
     something else, and `stale` names the files. none: no review of this work."""
     files, unidentified, mixed = snapshot(root)
     commit, here = head(root), os.path.realpath(root)
-    top = Path(os.path.realpath(os.fsdecode(git(root, 'rev-parse', '--show-toplevel').rstrip(b'\n'))))
+    top = layout(root)['top']
     report = {'state': 'clean' if not files else 'none', 'files': len(files), 'stale': [],
               'unidentified': unidentified, 'reviewed_at': None, 'note': None}
     # A review of work on another commit, or in another project of the same repository, is about
@@ -120,6 +118,7 @@ def record_review(root, note, write_line):
     path = receipts_path(root)
     data = (load(path) + [{'at': stamp, 'note': note, 'head': head(root), 'root': os.path.realpath(root),
                            'files': files}])[-KEEP:]
+    import tempfile
     descriptor, temporary = tempfile.mkstemp(prefix='.pcdd-review-', dir=path.parent)
     try:
         with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:

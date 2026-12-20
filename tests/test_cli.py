@@ -277,6 +277,14 @@ class CliTests(unittest.TestCase):
         self.assertIn('Review: PASS', human)
         self.assertNotIn('reviewed', human.replace('unreviewed', ''))
 
+    def test_machine_output_is_compact_ascii_json(self):
+        self.run_cli('init')
+        for args in (['status'], ['doctor'], ['--version'], ['status', 'missing']):
+            raw = subprocess.run([sys.executable, str(CLI), '--json', '--project', str(self.root), *args],
+                                 capture_output=True, text=True).stdout
+            # Spaces after separators cost a reader tokens and carry nothing; escapes keep it ASCII.
+            self.assertEqual(raw, json.dumps(json.loads(raw), ensure_ascii=True, separators=(',', ':')) + '\n')
+
     def test_status_lists_the_reviews_that_small_work_left_pending(self):
         self.run_cli('init')
         folder = self.root / 'pcdd'

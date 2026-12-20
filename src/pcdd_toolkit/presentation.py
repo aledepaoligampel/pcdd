@@ -5,10 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import sys
-import tempfile
-import threading
 
 LOCALES = Path(__file__).resolve().parent / 'locales'
 
@@ -47,6 +44,7 @@ def save_language(language):
     try:
         data = preferences()
         data['language'] = language
+        import tempfile
         descriptor, filename = tempfile.mkstemp(prefix='.preferences-', dir=path.parent)
         temporary = Path(filename)
         with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
@@ -75,6 +73,7 @@ def detect_language(explicit=None):
     if code not in ('', 'c', 'posix'):
         return code if code in ('es', 'en') else 'es'
     if sys.platform == 'darwin':
+        import subprocess
         try:
             result = subprocess.run(['/usr/bin/defaults', 'read', '-g', 'AppleLanguages'],
                                     capture_output=True, text=True, timeout=1)
@@ -130,6 +129,7 @@ class Presentation:
             yield
             return
         message = self.text('working_' + command)
+        import threading
         stopped = threading.Event()
 
         def animate():
@@ -152,7 +152,7 @@ class Presentation:
 
     def result(self, command, data):
         if self.machine:
-            print(json.dumps(data, ensure_ascii=True))
+            print(json.dumps(data, ensure_ascii=True, separators=(',', ':')))
             return
         if command in ('init', 'update'):
             safe_print(self.styled(self.text('preview'), 'warning') if data['dry_run']
@@ -311,7 +311,7 @@ class Presentation:
     def error(self, error, code='conflict'):
         message = str(error)
         if self.machine:
-            print(json.dumps({'error': {'code': code, 'message': message}}, ensure_ascii=True))
+            print(json.dumps({'error': {'code': code, 'message': message}}, ensure_ascii=True, separators=(',', ':')))
             return
         translated = self.translated(message)
         if translated is None:
@@ -348,13 +348,13 @@ def build_parser(ui, version):
 
         def print_help(self, file=None):
             if ui.machine:
-                print(json.dumps({'help': self.format_help()}, ensure_ascii=True))
+                print(json.dumps({'help': self.format_help()}, ensure_ascii=True, separators=(',', ':')))
             else:
                 safe_print(self.format_help(), stream=file or sys.stdout, end='')
 
     class Version(argparse.Action):
         def __call__(self, parser, namespace, values, option_string=None):
-            print(json.dumps({'version': version}) if ui.machine else version)
+            print(json.dumps({'version': version}, separators=(',', ':')) if ui.machine else version)
             parser.exit()
 
     parser = Parser(prog='pcdd', description=ui.text('description'))

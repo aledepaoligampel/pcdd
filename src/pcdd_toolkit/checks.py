@@ -1,13 +1,9 @@
 """Project gate with reusable results, and the minimum risk level of a change."""
-import hashlib
 import json
 import os
-import platform
 import re
 import stat
-import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -58,14 +54,39 @@ def matcher(patterns, ignore_case=False):
     return re.compile('|'.join(parts), re.S | (re.I if ignore_case else 0)).fullmatch if parts else lambda name: None
 
 
+# Starting Git is most of what a command costs. A command that writes nothing asks it each thing
+# once; one that runs the gate asks again, because the files can change while it runs.
+MEMO = {}
+remember = False
+
+
 def git(root, *args):
     """Output bytes, or None when Git is missing or the command fails."""
+    key = (str(root), args)
+    if remember and key in MEMO:
+        return MEMO[key]
+    import subprocess
     env = {name: value for name, value in os.environ.items() if name not in HOOK_VARIABLES}
     try:
         result = subprocess.run(['git', '-C', str(root), *args], capture_output=True, env=env)
     except OSError:
         return None
-    return result.stdout if result.returncode == 0 else None
+    output = result.stdout if result.returncode == 0 else None
+    if remember:
+        MEMO[key] = output
+    return output
+
+
+def layout(root):
+    """Git folder, common folder and top of the work tree, from one call; None outside a work tree."""
+    key = (str(root), 'layout')
+    if key not in MEMO:  # These do not change while a command runs.
+        output = git(root, 'rev-parse', '--git-dir', '--git-common-dir', '--show-toplevel')
+        lines = os.fsdecode(output).split('\n') if output else []
+        MEMO[key] = None if len(lines) < 3 else {
+            'git_dir': (Path(root) / lines[0]).resolve(), 'common_dir': (Path(root) / lines[1]).resolve(),
+            'top': Path(os.path.realpath(lines[2]))}
+    return MEMO[key]
 
 
 def names(output):
@@ -96,6 +117,7 @@ def file_state(path, top):
         return None if state is None else b'link ' + os.fsencode(os.readlink(path)) + b' ' + state
     if not stat.S_ISREG(info.st_mode):
         return None
+    import hashlib
     content = hashlib.sha256()
     with path.open('rb') as stream:
         for block in iter(lambda: stream.read(1 << 20), b''):
@@ -105,10 +127,13 @@ def file_state(path, top):
 
 def fingerprint(root, config):
     """Identifies everything the gate declares or Git shows; None when that is not possible."""
-    top = git(root, 'rev-parse', '--show-toplevel')
-    if not top:
+    import hashlib
+    import platform
+    import subprocess
+    where = layout(root)
+    if not where:
         return None
-    top = Path(os.path.realpath(os.fsdecode(top.rstrip(b'\n'))))
+    top = where['top']
     listed = git(top, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
     if listed is None:
         return None
@@ -148,8 +173,8 @@ def fingerprint(root, config):
 
 
 def receipts_path(root):
-    folder = git(root, 'rev-parse', '--git-common-dir')
-    return (root / os.fsdecode(folder.rstrip(b'\n'))).resolve() / 'pcdd-gate.json' if folder else None
+    where = layout(root)
+    return where['common_dir'] / 'pcdd-gate.json' if where else None
 
 
 def load_receipts(path):
@@ -167,6 +192,7 @@ def save_receipt(path, key, commit):
     data = load_receipts(path)
     data[key] = {'passed_at': time.time(), 'head': commit}
     data = dict(sorted(data.items(), key=lambda item: item[1]['passed_at'])[-KEEP_RECEIPTS:])
+    import tempfile
     descriptor, temporary = tempfile.mkstemp(prefix='.pcdd-gate-', dir=path.parent)
     try:
         with os.fdopen(descriptor, 'w', encoding='utf-8') as stream:
@@ -176,11 +202,12 @@ def save_receipt(path, key, commit):
         Path(temporary).unlink(missing_ok=True)
 
 
-def covers(root, receipt):
+def covers(root, receipt, current):
     """A gate by differences tests less from a later commit, so a result is valid only from
     the commit where it ran or its descendants."""
     commit = receipt['head']
-    return commit is None or git(root, 'merge-base', '--is-ancestor', str(commit), 'HEAD') is not None
+    return (commit is None or commit == current
+            or git(root, 'merge-base', '--is-ancestor', str(commit), 'HEAD') is not None)
 
 
 def stamp(seconds):
@@ -199,8 +226,9 @@ def run_gate(root, config, database=False, force=False, machine=False):
     commit = head(root)
     if key and not force:
         receipt = load_receipts(path).get(key)
-        if receipt and covers(root, receipt):
+        if receipt and covers(root, receipt, commit):
             return {'result': 'reused', 'passed_at': stamp(receipt['passed_at']), 'commands': []}
+    import subprocess
     report = {'result': 'passed', 'saved': False, 'reason': None, 'commands': []}
     for command in commands:
         started = time.monotonic()
@@ -226,7 +254,7 @@ def run_gate(root, config, database=False, force=False, machine=False):
 
 
 def risk_floor(root, config, base=None):
-    if git(root, 'rev-parse', '--git-dir') is None:
+    if layout(root) is None:
         raise CheckError('The risk check needs a Git repository')
     start = head(root)
     if base is not None:
