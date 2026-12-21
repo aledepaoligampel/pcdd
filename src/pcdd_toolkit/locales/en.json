@@ -55,6 +55,7 @@
   "gate_reused": "Already passed on this same content ({when}); not run again. Use --force to repeat it.",
   "gate_passed": "The project's checks passed.",
   "gate_failed": "Failed: {command} (exit code {code})",
+  "gate_log": "Full output: {path}",
   "gate_database": "Database checks always run.",
   "gate_not_identifiable": "The result is not kept: without Git, or with a nested repository, the content cannot be identified.",
   "gate_not_writable": "The result is not kept: the Git folder is not writable.",

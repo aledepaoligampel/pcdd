@@ -11,6 +11,7 @@ from . import __version__
 
 KEEP_SECONDS = 24 * 3600  # Bounds changes in the machine that the inputs do not show.
 KEEP_RECEIPTS = 50
+SHOWN_LINES, SHOWN_SIZE = 60, 8000  # Of a failure; test tools say what failed at the end.
 DEFAULT_IGNORE = ['pcdd/changes/**', 'pcdd/reviews.md']
 LEVELS = ('medium', 'high')
 # Git exports these to hooks; with them, the folder passed to git -C is misread.
@@ -214,6 +215,116 @@ def stamp(seconds):
     return time.strftime('%Y-%m-%dT%H:%M:%S%z', time.localtime(seconds))
 
 
+def open_log(root):
+    """A new file for the output, its path, and whether it replaces the one of the previous run: in the
+    Git folder of this work tree or, when there is none or it cannot be written, in the system's
+    temporary folder. Without either, None: the output is printed as it comes."""
+    import tempfile
+    where = layout(root)
+    try:
+        temporary = Path(tempfile.gettempdir()).resolve()
+        # Python falls back to the current folder, where the log would be one more file of the project.
+        if temporary in (Path(os.getcwd()).resolve(), Path(root).resolve()):
+            temporary = None
+    except OSError:  # None can be written, or the current folder no longer exists.
+        temporary = None
+    for folder in ([where['git_dir']] if where else []) + ([temporary] if temporary else []):
+        try:
+            descriptor, name = tempfile.mkstemp(prefix='pcdd-gate-', suffix='.log', dir=folder)
+            stream = os.fdopen(descriptor, 'w+b')
+        except OSError:  # For example, a sandbox where the Git folder is read-only.
+            continue
+        if folder is not temporary:
+            try:
+                os.replace(name, folder / 'pcdd-gate.log')
+                return stream, folder / 'pcdd-gate.log', True
+            except OSError:  # Windows does not rename an open file.
+                pass
+        return stream, Path(name), False
+    return None, None, False
+
+
+class Recorder:
+    """Runs commands and copies what they write to a log. They all write to one pipe that stays open
+    until the gate ends, so a server that one starts lives for the next ones. A file would not do: on
+    Linux, a script that writes to /dev/stderr by name would empty it."""
+
+    def __init__(self, stream):
+        import threading
+        self.stream, self.whole, self.closed = stream, True, False
+        self.recent, self.mark, self.output = bytearray(), None, b''
+        self.turn, self.reached = threading.Lock(), threading.Event()
+        self.source, self.target = os.pipe()
+        threading.Thread(target=self.copy, daemon=True).start()
+
+    def copy(self):
+        while True:
+            block = os.read(self.source, 1 << 16)
+            with self.turn:
+                if not block or self.closed:
+                    return
+                self.save(block)
+                self.recent += block
+                at = self.recent.find(self.mark) if self.mark else -1
+                if at >= 0:
+                    self.output, self.mark = bytes(self.recent[:at]), None
+                    self.reached.set()
+                if len(self.recent) > 1 << 21:
+                    del self.recent[:-(1 << 20)]
+
+    def save(self, block):
+        try:
+            self.stream.write(block)
+            self.stream.flush()
+        except OSError:  # For example, a full disk. Reading goes on, or the command would wait forever.
+            self.whole = False
+
+    def run(self, command, **options):
+        """Exit code and output, up to the moment the command ended."""
+        import subprocess
+        with self.turn:
+            self.save(('$ ' + command + '\n').encode('utf-8', 'surrogateescape'))
+            self.recent.clear()
+        code = subprocess.run(command, stdout=self.target, stderr=subprocess.STDOUT, **options).returncode
+        # What it wrote is already in the pipe, before this mark; what others write later is not its own.
+        mark = f'\n[exit {code}, {os.urandom(4).hex()}]\n'.encode()
+        with self.turn:
+            self.mark = mark
+            self.reached.clear()
+        while True:
+            try:
+                os.write(self.target, mark)
+                break
+            except BlockingIOError:  # A process that shares the pipe made it non-blocking, and it is full.
+                time.sleep(0.01)
+        self.reached.wait()
+        return code, self.output
+
+    def close(self):
+        with self.turn:
+            self.closed = True
+            os.close(self.target)
+            try:
+                self.stream.close()
+            except OSError:
+                self.whole = False
+
+
+def still_there(stream, path):
+    """False when another gate that started later put its log in the place of this one."""
+    try:
+        return os.path.samestat(os.fstat(stream.fileno()), path.stat())
+    except OSError:
+        return False
+
+
+def ending(output):
+    """The last lines, within a bounded size. Of a line that rewrites itself, such as a progress bar,
+    only what a terminal would end up showing."""
+    lines = output.decode('utf-8', 'replace').replace('\r\n', '\n').rstrip('\n').split('\n')
+    return '\n'.join(line.rstrip('\r').rpartition('\r')[2] for line in lines[-SHOWN_LINES:])[-SHOWN_SIZE:]
+
+
 def run_gate(root, config, database=False, force=False, machine=False):
     if os.environ.get('PCDD_GATE'):
         raise CheckError('The gate cannot run inside itself; remove pcdd gate from its commands')
@@ -229,15 +340,37 @@ def run_gate(root, config, database=False, force=False, machine=False):
         if receipt and covers(root, receipt, commit):
             return {'result': 'reused', 'passed_at': stamp(receipt['passed_at']), 'commands': []}
     import subprocess
-    report = {'result': 'passed', 'saved': False, 'reason': None, 'commands': []}
-    for command in commands:
-        started = time.monotonic()
-        code = subprocess.run(command, shell=True, cwd=root, env=dict(os.environ, PCDD_GATE='1'),
-                              stdout=sys.stderr if machine else None).returncode
-        report['commands'].append({'command': command, 'exit_code': code,
-                                   'seconds': round(time.monotonic() - started, 1)})
-        if code:
-            return dict(report, result='failed')
+    report = {'result': 'passed', 'saved': False, 'reason': None, 'commands': [], 'output': None, 'log': None}
+    # A person at a terminal watches it run, and a CI job keeps its own log. Anyone else, such as an
+    # agent, reads all that is printed: it gets the end of a failure, and the rest stays in a file.
+    live = bool(os.environ.get('CI')) or (not machine and sys.stdout.isatty())
+    stream, log, replaces = (None, None, False) if live else open_log(root)
+    recorder = Recorder(stream) if stream else None
+    try:
+        for command in commands:
+            started, output = time.monotonic(), None
+            options = {'shell': True, 'cwd': root, 'env': dict(os.environ, PCDD_GATE='1')}
+            if recorder:
+                code, output = recorder.run(command, **options)
+            else:
+                code = subprocess.run(command, stdout=sys.stderr if machine else None, **options).returncode
+            report['commands'].append({'command': command, 'exit_code': code,
+                                       'seconds': round(time.monotonic() - started, 1)})
+            if code:
+                report['result'] = 'failed'
+                if recorder:
+                    report['output'] = ending(output)
+                break
+        if (recorder and recorder.whole and (replaces or report['result'] == 'failed')
+                and still_there(stream, log)):
+            report['log'] = str(log)
+    finally:
+        if recorder:
+            recorder.close()
+            if not replaces and not report['log']:
+                log.unlink(missing_ok=True)
+    if report['result'] == 'failed':
+        return report
     if database:
         report['reason'] = 'database'
     elif not key:

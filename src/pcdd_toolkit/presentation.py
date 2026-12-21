@@ -199,11 +199,15 @@ class Presentation:
             safe_print(self.styled(self.text('gate_reused', when=data['passed_at']), 'success'))
         elif data['result'] == 'failed':
             last = data['commands'][-1]
+            if data['output']:
+                safe_print(data['output'].rstrip('\n'))
             safe_print(self.styled(self.text('gate_failed', command=last['command'], code=last['exit_code']), 'error'))
         else:
             safe_print(self.styled(self.text('gate_passed'), 'success'))
             if data['reason']:
                 safe_print(self.styled(self.text('gate_' + data['reason']), 'secondary'))
+        if data.get('log'):
+            safe_print(self.styled(self.text('gate_log', path=data['log']), 'secondary'))
 
     def risk(self, data):
         if data['level'] is None:
