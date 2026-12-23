@@ -55,6 +55,7 @@
   "gate_reused": "Ya pasó sobre este mismo contenido ({when}); no se volvió a correr. Usá --force para repetirlo.",
   "gate_passed": "Los controles del proyecto pasaron.",
   "gate_failed": "Falló: {command} (código {code})",
+  "gate_running": "Salida mientras corre: {path}",
   "gate_log": "Salida completa: {path}",
   "gate_database": "Los controles con base de datos se corren siempre.",
   "gate_not_identifiable": "El resultado no se guarda: sin Git, o con un repositorio anidado, no se puede identificar el contenido.",

@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -141,18 +142,23 @@ class ChecksTests(unittest.TestCase):
             env=dict({k: v for k, v in self.env.items() if k != 'CI'}, **env))
         self.config(gate=[noisy])
         result = run('--lang', 'en')
-        self.assertEqual((result.returncode, len(result.stdout.splitlines()), result.stderr), (0, 2, ''))
+        self.assertEqual((result.returncode, len(result.stdout.splitlines())), (0, 2))
+        # Where to look is said before anything runs: a gate that hangs may be killed without a word.
+        self.assertEqual(len(result.stderr.splitlines()), 1)
+        self.assertIn('pcdd-gate.log', result.stderr)
         self.assertIn('pcdd-gate.log', result.stdout)  # How many tests ran is one read away, not one more run.
         # What a command writes on both outputs is kept in order, and an earlier command is not mixed in.
         self.config(gate=['echo first', noisy + '; echo the reason >&2; exit 3'])
         result = run('--lang', 'en')
         shown = result.stdout.splitlines()
-        self.assertEqual((result.returncode, result.stderr), (1, ''))
+        self.assertEqual((result.returncode, len(result.stderr.splitlines())), (1, 1))
         self.assertLess(len(shown), 70)
         self.assertIn('the reason', shown)
         self.assertIn('line 2999', shown)
         self.assertNotIn('line 5', shown)
-        report = json.loads(run('--json').stdout)
+        result = run('--json')
+        self.assertEqual(result.stderr, '')  # A program may read it with 2>&1.
+        report = json.loads(result.stdout)
         self.assertEqual((report['result'], report['output'].splitlines()[-1]), ('failed', 'the reason'))
         log = Path(report['log'])
         self.assertIn(str(log), run('--lang', 'en').stdout)
@@ -213,6 +219,86 @@ class ChecksTests(unittest.TestCase):
                          'while time.time() < end:\n    try: os.write(1, b"x\\n" * 4096)\n    except BlockingIOError: pass\n')
         self.config(gate=[f'{sys.executable} {flood} &', *['sleep 0.1'] * 5, 'exit 3'])
         self.assertEqual(self.run_cli('gate', ok=False, CI='')['commands'][-1]['exit_code'], 3)
+
+    @unittest.skipIf(os.name == 'nt', 'needs a pipe that does not block')
+    def test_a_command_that_leaves_the_output_non_blocking_does_not_break_the_next(self):
+        self.config(gate=[f'{sys.executable} -c "import os; os.set_blocking(1, False)"',
+                          f'{sys.executable} -c "import os; print(os.get_blocking(1)); exit(3)"'])
+        self.assertEqual(self.run_cli('gate', ok=False, CI='')['output'], 'True')
+
+    @unittest.skipIf(os.name == 'nt', 'needs a POSIX shell')
+    def test_what_a_helper_writes_just_after_the_command_ended_is_kept(self):
+        self.config(gate=['(sleep 0.3; echo REASON) & exit 1'])
+        report = self.run_cli('gate', ok=False, CI='')
+        self.assertEqual(report['output'], 'REASON')
+        self.assertIn('REASON', Path(report['log']).read_text().splitlines())
+        # A server that says goodbye at length does not push the reason out.
+        self.config(gate=['echo REASON; (sleep 0.2; seq 1 500) & exit 1'])
+        shown = self.run_cli('gate', ok=False, CI='')['output'].splitlines()
+        self.assertEqual((shown[0], shown[-1], len(shown)), ('REASON', '500', 60))
+
+    @unittest.skipIf(os.name == 'nt', 'needs POSIX signals')
+    def test_an_interrupted_gate_keeps_the_log_it_announced(self):
+        plain = self.root.parent / 'plain'
+        plain.mkdir()
+        subprocess.run([sys.executable, str(CLI), '--json', '--project', str(plain), 'init'], env=self.env,
+                       capture_output=True, check=True)
+        (plain / '.pcdd/config.json').write_text(json.dumps({'schema': 1, 'gate': ['echo EVIDENCE; exec sleep 20']}))
+        with subprocess.Popen([sys.executable, str(CLI), '--lang', 'en', '--project', str(plain), 'gate'], text=True,
+                              env=dict(self.env, CI=''), stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            self.addCleanup(process.kill)
+            log = Path(process.stderr.readline().strip().partition(': ')[2])
+            self.addCleanup(lambda: log.exists() and log.unlink())
+            end = time.monotonic() + 10
+            while 'EVIDENCE\n' not in log.read_text() and time.monotonic() < end:
+                time.sleep(0.05)
+            process.send_signal(signal.SIGINT)
+            process.communicate(timeout=10)
+        self.assertIn('EVIDENCE', log.read_text().splitlines())
+
+    @unittest.skipIf(os.name == 'nt', 'needs a POSIX pipe')
+    def test_a_closed_stderr_does_not_stop_the_gate(self):
+        self.config(gate=['echo why; exit 1'])
+        source, target = os.pipe()
+        os.close(source)
+        try:
+            result = subprocess.run([sys.executable, str(CLI), '--lang', 'en', '--project', str(self.root), 'gate'],
+                                    stdout=subprocess.PIPE, stderr=target, text=True, env=dict(self.env, CI=''))
+        finally:
+            os.close(target)
+        self.assertEqual((result.returncode, result.stdout.splitlines()[0]), (1, 'why'))
+
+    @unittest.skipIf(os.name == 'nt', 'needs a POSIX shell')
+    def test_a_captured_command_that_asks_gets_no_answer_instead_of_waiting(self):
+        self.config(gate=['printf "Continue? "; read a || exit 4'])
+        with subprocess.Popen([sys.executable, str(CLI), '--json', '--project', str(self.root), 'gate'], text=True,
+                              env=dict(self.env, CI=''), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as process:
+            self.addCleanup(process.kill)
+            try:
+                process.wait(20)
+            except subprocess.TimeoutExpired:
+                process.stdin.close()
+                self.fail('The gate waits for an answer')
+            report = json.loads(process.stdout.read())
+        self.assertEqual((report['commands'][0]['exit_code'], report['output']), (4, 'Continue? '))
+
+    def test_where_an_open_log_cannot_be_renamed_only_the_last_one_is_left(self):
+        # As on Windows, where the first attempt, with the file open, always fails.
+        code = ('import os, sys; sys.path.insert(0, sys.argv.pop(1)); real, tried = os.replace, []\n'
+                'def replace(source, target):\n'
+                '    if str(target).endswith(".log") and not tried:\n'
+                '        tried.append(1); raise PermissionError(source)\n'
+                '    real(source, target)\n'
+                'os.replace = replace\nfrom pcdd_toolkit.cli import main; main()')
+        for command in ('echo one; exit 1', 'echo two; exit 1', 'echo three'):
+            self.config(gate=[command])
+            result = subprocess.run([sys.executable, '-c', code, str(CLI.parent / 'src'), '--json', '--project',
+                                     str(self.root), 'gate'], capture_output=True, text=True, env=dict(self.env, CI=''))
+            log = Path(json.loads(result.stdout)['log'])
+            self.assertEqual([path.name for path in (self.root / '.git').glob('pcdd-gate*.log')], [log.name])
+            self.assertEqual(log.name, 'pcdd-gate.log')
+            self.assertIn(command.split(';')[0].split()[1], log.read_text())
 
     @unittest.skipIf(os.name == 'nt', 'needs a shell that limits the size of files')
     def test_a_log_that_cannot_grow_does_not_hold_the_gate(self):

@@ -7,7 +7,8 @@ import sys
 from contextlib import contextmanager
 from . import __version__, checks
 from .checks import CheckError, valid_settings
-from .presentation import Presentation, build_parser, detect_language, preference_path, save_language
+from .presentation import (Presentation, build_parser, detect_language, preference_path, safe_print,
+                           save_language)
 
 # Each command loads only the modules it uses: importing them all was a third of a short command.
 
@@ -448,6 +449,15 @@ def main():
         raise SystemExit(1)
 
 
+def announce_log(ui, path):
+    if sys.stderr is None:
+        return
+    try:
+        safe_print(ui.text('gate_running', path=path), sys.stderr, flush=True)
+    except OSError:  # Nobody reads it. Without this, Python would fail again on exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stderr.fileno())
+
+
 def run_project(args, ui):
     project = Project(args.project)
     readonly = (getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
@@ -458,7 +468,9 @@ def run_project(args, ui):
     if args.command == 'gate':
         # No lock or animation: it can take minutes and shows its commands' own output.
         from .checks import run_gate
-        report = run_gate(project.root, settings(project), args.database, args.force, ui.machine)
+        # Not with --json: a program may read both outputs together.
+        report = run_gate(project.root, settings(project), args.database, args.force, ui.machine,
+                          None if ui.machine else lambda path: announce_log(ui, path))
         ui.result('gate', report)
         if report['result'] == 'failed':
             raise SystemExit(1)

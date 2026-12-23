@@ -12,6 +12,7 @@ from . import __version__
 KEEP_SECONDS = 24 * 3600  # Bounds changes in the machine that the inputs do not show.
 KEEP_RECEIPTS = 50
 SHOWN_LINES, SHOWN_SIZE = 60, 8000  # Of a failure; test tools say what failed at the end.
+DRAIN_SECONDS = 1  # For what helpers of a command, such as tee, still write when it has ended.
 DEFAULT_IGNORE = ['pcdd/changes/**', 'pcdd/reviews.md']
 LEVELS = ('medium', 'high')
 # Git exports these to hooks; with them, the folder passed to git -C is misread.
@@ -216,9 +217,9 @@ def stamp(seconds):
 
 
 def open_log(root):
-    """A new file for the output, its path, and whether it replaces the one of the previous run: in the
-    Git folder of this work tree or, when there is none or it cannot be written, in the system's
-    temporary folder. Without either, None: the output is printed as it comes."""
+    """A new file for the output, its path, and the path it must end at, which is the one of the previous
+    run: in the Git folder of this work tree or, when there is none or it cannot be written, in the
+    system's temporary folder, with no final path. Without either, None: the output is printed as it comes."""
     import tempfile
     where = layout(root)
     try:
@@ -234,14 +235,31 @@ def open_log(root):
             stream = os.fdopen(descriptor, 'w+b')
         except OSError:  # For example, a sandbox where the Git folder is read-only.
             continue
-        if folder is not temporary:
-            try:
-                os.replace(name, folder / 'pcdd-gate.log')
-                return stream, folder / 'pcdd-gate.log', True
-            except OSError:  # Windows does not rename an open file.
-                pass
-        return stream, Path(name), False
-    return None, None, False
+        if folder is temporary:
+            return stream, Path(name), None
+        final = folder / 'pcdd-gate.log'
+        try:
+            os.replace(name, final)
+            return stream, final, final
+        except OSError:  # Windows does not rename an open file: settle_log does it once closed.
+            return stream, Path(name), final
+    return None, None, None
+
+
+def settle_log(log, final, whole, failed):
+    """Where the closed log ends up, or None when it is not kept."""
+    if log == final:
+        return log if whole else None
+    if whole and final:
+        try:
+            os.replace(log, final)
+            return final
+        except OSError:  # For example, someone reads the previous one on Windows.
+            pass
+    if whole and failed:
+        return log
+    log.unlink(missing_ok=True)
+    return None
 
 
 class Recorder:
@@ -252,10 +270,11 @@ class Recorder:
     def __init__(self, stream):
         import threading
         self.stream, self.whole, self.closed = stream, True, False
-        self.recent, self.mark, self.output = bytearray(), None, b''
+        self.recent, self.mark, self.last, self.output = bytearray(), None, b'', b''
         self.turn, self.reached = threading.Lock(), threading.Event()
         self.source, self.target = os.pipe()
-        threading.Thread(target=self.copy, daemon=True).start()
+        self.reader = threading.Thread(target=self.copy, daemon=True)
+        self.reader.start()
 
     def copy(self):
         while True:
@@ -280,16 +299,20 @@ class Recorder:
             self.whole = False
 
     def run(self, command, **options):
-        """Exit code and output, up to the moment the command ended."""
+        """Exit code; the output up to the moment the command ended stays in self.output."""
         import subprocess
         with self.turn:
             self.save(('$ ' + command + '\n').encode('utf-8', 'surrogateescape'))
             self.recent.clear()
-        code = subprocess.run(command, stdout=self.target, stderr=subprocess.STDOUT, **options).returncode
+        if hasattr(os, 'set_blocking') and os.name != 'nt':  # An earlier command may have changed it for all.
+            os.set_blocking(self.target, True)
+        # Nobody sees a question asked here, so it gets no answer instead of waiting for one.
+        code = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=self.target, stderr=subprocess.STDOUT,
+                              **options).returncode
         # What it wrote is already in the pipe, before this mark; what others write later is not its own.
         mark = f'\n[exit {code}, {os.urandom(4).hex()}]\n'.encode()
         with self.turn:
-            self.mark = mark
+            self.mark = self.last = mark
             self.reached.clear()
         while True:
             try:
@@ -298,12 +321,25 @@ class Recorder:
             except BlockingIOError:  # A process that shares the pipe made it non-blocking, and it is full.
                 time.sleep(0.01)
         self.reached.wait()
-        return code, self.output
+        return code
+
+    def drain(self):
+        """Waits a moment for the helpers of the last command, and returns its output and what they wrote
+        after it ended: nothing if something still holds the pipe, such as a server."""
+        os.close(self.target)
+        self.target = None
+        self.reader.join(DRAIN_SECONDS)
+        if self.reader.is_alive():
+            return self.output, b''
+        # Without the mark, what came later was so much that only its end is still in memory.
+        before, found, after = bytes(self.recent).partition(self.last)
+        return self.output, after if found else before
 
     def close(self):
         with self.turn:
             self.closed = True
-            os.close(self.target)
+            if self.target is not None:
+                os.close(self.target)
             try:
                 self.stream.close()
             except OSError:
@@ -318,14 +354,26 @@ def still_there(stream, path):
         return False
 
 
-def ending(output):
+def tail(output, count, size):
     """The last lines, within a bounded size. Of a line that rewrites itself, such as a progress bar,
     only what a terminal would end up showing."""
     lines = output.decode('utf-8', 'replace').replace('\r\n', '\n').rstrip('\n').split('\n')
-    return '\n'.join(line.rstrip('\r').rpartition('\r')[2] for line in lines[-SHOWN_LINES:])[-SHOWN_SIZE:]
+    return '\n'.join(line.rstrip('\r').rpartition('\r')[2] for line in lines[-count:])[-size:]
 
 
-def run_gate(root, config, database=False, force=False, machine=False):
+def ending(output, late):
+    """The end of a failure. The reason may be in either part, so neither pushes the other out."""
+    shown = tail(output, SHOWN_LINES, SHOWN_SIZE)
+    if not late.strip():
+        return shown
+    late = tail(late, max(SHOWN_LINES // 2, SHOWN_LINES - len(shown.splitlines())),
+                max(SHOWN_SIZE // 2, SHOWN_SIZE - len(shown)))
+    if not shown:
+        return late
+    return tail(output, max(1, SHOWN_LINES - len(late.splitlines())), max(1, SHOWN_SIZE - len(late))) + '\n' + late
+
+
+def run_gate(root, config, database=False, force=False, machine=False, announce=None):
     if os.environ.get('PCDD_GATE'):
         raise CheckError('The gate cannot run inside itself; remove pcdd gate from its commands')
     commands = config.get('database_gate', []) if database else config['gate']
@@ -344,31 +392,36 @@ def run_gate(root, config, database=False, force=False, machine=False):
     # A person at a terminal watches it run, and a CI job keeps its own log. Anyone else, such as an
     # agent, reads all that is printed: it gets the end of a failure, and the rest stays in a file.
     live = bool(os.environ.get('CI')) or (not machine and sys.stdout.isatty())
-    stream, log, replaces = (None, None, False) if live else open_log(root)
+    stream, log, final = (None, None, None) if live else open_log(root)
     recorder = Recorder(stream) if stream else None
+    finished = False
     try:
+        if recorder and announce:  # Before anything runs: a gate that hangs may be killed without a word.
+            announce(log)
         for command in commands:
-            started, output = time.monotonic(), None
+            started = time.monotonic()
             options = {'shell': True, 'cwd': root, 'env': dict(os.environ, PCDD_GATE='1')}
             if recorder:
-                code, output = recorder.run(command, **options)
+                code = recorder.run(command, **options)
             else:
                 code = subprocess.run(command, stdout=sys.stderr if machine else None, **options).returncode
             report['commands'].append({'command': command, 'exit_code': code,
                                        'seconds': round(time.monotonic() - started, 1)})
             if code:
                 report['result'] = 'failed'
-                if recorder:
-                    report['output'] = ending(output)
                 break
-        if (recorder and recorder.whole and (replaces or report['result'] == 'failed')
-                and still_there(stream, log)):
-            report['log'] = str(log)
+        if recorder:
+            output, late = recorder.drain()
+            if report['result'] == 'failed':
+                report['output'] = ending(output, late)
+        finished = True
     finally:
         if recorder:
+            there = still_there(stream, log)
             recorder.close()
-            if not replaces and not report['log']:
-                log.unlink(missing_ok=True)
+            # An interrupted run keeps its log too: it was announced, and it says what was running.
+            kept = settle_log(log, final, there and recorder.whole, not finished or report['result'] == 'failed')
+            report['log'] = str(kept) if kept else None
     if report['result'] == 'failed':
         return report
     if database:
