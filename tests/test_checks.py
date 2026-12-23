@@ -201,8 +201,9 @@ class ChecksTests(unittest.TestCase):
     def test_a_server_that_one_command_leaves_running_serves_the_next_and_holds_nothing(self):
         alive = self.root.parent / 'alive'
         server = self.root.parent / 'server.py'
-        server.write_text('import pathlib, sys, time\nfor i in range(1500):\n    print("server", i, flush=True)\n'
-                          '    pathlib.Path(sys.argv[1]).write_text(str(i))\n    time.sleep(0.01)\n')
+        server.write_text('import os, pathlib, sys, time\nfor i in range(1500):\n    print("server", i, flush=True)\n'
+                          '    pathlib.Path(sys.argv[1] + ".new").write_text(str(i))\n'
+                          '    os.replace(sys.argv[1] + ".new", sys.argv[1])  # never seen empty\n    time.sleep(0.01)\n')
         start = f'{sys.executable} {server} {alive} &'
         self.config(gate=[start, f'sleep 1; a=$(cat {alive}); sleep 0.5; test "$(cat {alive})" -gt "$a"'])
         started = time.monotonic()
