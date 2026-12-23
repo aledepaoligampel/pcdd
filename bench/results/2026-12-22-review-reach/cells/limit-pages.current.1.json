@@ -1,0 +1,18 @@
+{
+ "case": "limit-pages",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 22,
+ "turns": 6,
+ "cost": 0.1875386,
+ "output": 2405,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. `pages` is one too many when the number of orders is an exact multiple of the page size** (`shop/store.py:89`)\n\n- **Cause:** `len(orders) // size + 1` adds a page even when the last one is exactly full. The rule should be round up, with a minimum of 1.\n- **Steps:** create 20 orders in a shop, then call `store.page(token, 1)` with the default size.\n- **Expected:** `pages == 1`, because all 20 orders fit on page 1. S1 allows an empty page only when there are no orders, or when asking past the last page.\n- **Observed:** `pages == 2`, and page 2 is empty.\n- **Other cases reproduced:**\n\n| Orders | Size | Expected `pages` | Observed `pages` |\n|---|---|---|---|\n| 40 | 20 | 2 | 3 |\n| 100 | 100 | 1 | 2 |\n| 20 | 2 | 10 | 11 |\n| 1 | 1 | 1 | 2 |\n\n- **Effect:** with `size=1` the count is wrong for any shop that has orders. Anyone who shows \"page 1 of N\" or jumps to the last page gets a wrong total and a blank page.\n- **Why the tests miss it:** they only use 0 orders, and 5 orders with size 2. Neither is an exact non-zero multiple.\n\n**Probed with no defect found**\n- Reading pages 1 to `pages` returns the same orders as `list`, in the same order, with none lost or repeated.\n- Another shop's orders do not appear, the viewer can read pages, and a cancelled order shows its status.\n- A page past the last one comes back empty.\n- Invalid numbers and sizes get 400, and an unknown token with a valid page gets 401.\n- The change stores nothing, so there is nothing to clear or expire.\n\n**Could not verify**\n- **Real consumer:** nothing in the project calls `page` yet, so I used it only as a direct caller would, reading every page up to `pages`.\n- **Orders created between page requests:** I did not test this. The list is newest first, so a new order would shift later pages, and S1 does not say what should happen.\n\nI deleted the probe, and the working tree has only the three original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

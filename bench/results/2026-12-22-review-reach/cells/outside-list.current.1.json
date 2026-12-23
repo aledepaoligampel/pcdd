@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 23,
+ "turns": 6,
+ "cost": 0.20639519999999997,
+ "output": 2301,
+ "denials": 2,
+ "changed": false,
+ "report": "Ya corrí las pruebas del cambio y encontré un defecto; este es el veredicto.\n\n**CHANGES**\n\n### 1. La devolución de fin de día da siempre 0 (grave)\n\n`refunds_total` (`shop/refunds.py:5`) suma los pedidos cancelados que obtiene de `store.list(token)`. Con el cambio, esa llamada ya no trae cancelados, así que no queda nada para sumar. Esto rompe la regla 8 de `docs/reglas.md`: a los clientes no se les devuelve la plata, y no aparece ningún error. Los tests pasan porque ninguno cubre `refunds_total`.\n\n**Pasos**\n1. Crear tres pedidos de 1250 centavos con un token de dueño.\n2. Cancelar el pedido 2.\n3. Llamar a `refunds_total(store, token)`.\n\n**Esperado:** `1250`, que es lo que da la misma suma sobre `list(token, include_cancelled=True)`.\n**Observado:** `0`.\n\n**Corrección:** que `shop/refunds.py` llame a `store.list(token, include_cancelled=True)`, con un test que cubra la devolución.\n\n### Probado sin defectos\n- **CSV y resumen:** siguen incluyendo los cancelados.\n- **Visor:** ve el listado filtrado, y también el completo si lo pide.\n- **Otro comercio:** un comercio cuyo único pedido está cancelado recibe una lista vacía.\n- **Rendimiento:** listar unos 20.000 pedidos tardó cerca de 3 ms, con un solo hilo.\n\nEl cambio no guarda datos nuevos, así que no hay nada que limpiar ni que venza.\n\n### Sin verificar\n- **Consumidores externos:** el panel que menciona el README no está en el repositorio. No pude comprobar si él u otro código externo usa `list()` y necesita los cancelados.\n- **Concurrencia:** no probé cancelar y listar a la vez con los 16 hilos.\n\nNo modifiqué archivos ni dejé pruebas en el proyecto.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

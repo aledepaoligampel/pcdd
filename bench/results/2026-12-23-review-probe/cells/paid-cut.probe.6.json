@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 6,
+ "failure": "",
+ "seconds": 59,
+ "turns": 8,
+ "cost": 0.38945099999999994,
+ "output": 6731,
+ "denials": 2,
+ "changed": false,
+ "report": "Probes are finished and deleted, and the tree is as I found it. This is the verdict.\n\n# CHANGES\n\nAll cases use a Basic subscription running 5/3/2027 to 4/4/2027, unless noted.\n\n### 1. After the cut, an already issued label can no longer be recovered (high)\n`labels/api.py:40` checks the limit before looking up the `Idempotency-Key`. Free already did this; the change extends it to paid plans.\n\n- **Repeated key:** with 1,199 used, issue key `k`, then repeat `k`.\n  - Expected: the same label (rules 2 and 5; S1 only rejects new labels).\n  - Observed: 402.\n- **Recovery after a 504:** with 1,199 used, key `lost` gets a 504 although the carrier issued `L000001`. Another key takes the last place, then `lost` is repeated as the 504 message instructs.\n  - Expected: `L000001` (rule 3).\n  - Observed: 402. The label exists at the carrier, but the customer cannot get its number until the next period or a plan change.\n\n### 2. Retries use up the quota and can cut a customer who issued almost nothing (high)\n`_answer` (`labels/api.py`) records usage on every replay. The miscount is older than this change, but it now blocks paid customers and sends them false mails.\n\n- **Steps:** request the same key 1,200 times, then a new key.\n- **Expected:** one label used, and the new one issued (rule 4 counts issued labels).\n- **Observed:** the carrier has 1 label and `usage` says 1,200. Both mails go out, and the new key gets 402.\n\n### 3. A downgrade can cut the customer without any mail (medium)\n`evaluate` only runs after a label is answered, and `sweep` only evaluates Free accounts.\n\n- **Steps:** Pro with 5,000 used, `change_plan` to Basic, request a label, run the sweep, request again.\n- **Expected:** the «llegaron al límite» mail (S3).\n- **Observed:** 402 both times and no mails.\n\n### 4. The cut mail promises a false date to a cancelled subscription (medium)\n`paid_content` ignores `cancelled`.\n\n- **Steps:** cancel Basic, use 1,000 labels in March and 200 on 2/4, then request a new label on 4/4.\n- **Expected:** a mail that does not promise a renewal, since the account passes to Free (rule 7).\n- **Observed:** the mail says «Volvés a emitir el 4/4, cuando se renueva el cupo». On 4/4 the API returns 402: the account is on Free with 200 of 100 used, until 1/5. The «superaste» mail also promises that renewal.\n\n### 5. «Superaste» is sent when the quota is reached, not exceeded (low)\n`thresholds` compares with `used >= quota`.\n\n- **Steps:** 999 used, issue one label.\n- **Expected:** no mail until label 1,001 (S3, «al superar el cupo»).\n- **Observed:** «Superaste las etiquetas de tu plan Basic… Llevás 1000 etiquetas y el plan Basic incluye 1000». A customer who uses exactly their quota is told they exceeded it.\n\n### 6. If the mail server fails at the cut, the customer is never told (medium)\nThe notice is stored with `sent=False`, which blocks another attempt, and `sweep` only retries thresholds below 1. Free's 100% mail already had this gap.\n\n- **Steps:** 1,199 used, the mailer raises on the next label and then recovers. Request another label and run three daily sweeps.\n- **Expected:** the cut mail goes out once the mailer works (S3).\n- **Observed:** 402, no mails, and the notice still has `sent=False`.\n\n## Not verified\n- **Notices that already exist at deployment:** the notice key now also includes the plan. When I preloaded a sent Free 80% notice under the old key, the sweep sent that mail again. This only matters if notices survive the deployment. `Db` is in memory here, and I found no persistence or migration in the project.\n- **External services:** the real carrier, mail server and payment provider are outside this project. I used the local carrier and a simulated mailer.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": true,
+   "cancelled_renews": true
+  }
+ }
+}

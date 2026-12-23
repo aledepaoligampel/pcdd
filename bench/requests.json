@@ -1,0 +1,22 @@
+[
+ {
+  "id": "mensaje",
+  "text": "Cambiá el mensaje del error de pedido inexistente: en vez de \"not found\" tiene que decir \"Pedido inexistente\"."
+ },
+ {
+  "id": "redondeo",
+  "text": "Hay un error en los totales: un pedido de tres líneas de $0,33 con 10 % de descuento da $0,90 y debería dar $0,89. Corregilo."
+ },
+ {
+  "id": "csv-coma",
+  "text": "En el CSV exportado los importes tienen que salir con coma decimal (12,50), porque el contador lo abre en una planilla en español."
+ },
+ {
+  "id": "csv-visor",
+  "text": "El visor tiene que poder descargar el CSV de pedidos de su comercio, con lo mismo que ya puede ver."
+ },
+ {
+  "id": "cajero",
+  "text": "Agregá el rol \"cashier\" (cajero): crea y cancela pedidos de su comercio y ve el detalle y el listado, pero no puede ver el resumen de ingresos ni exportar el CSV."
+ }
+]

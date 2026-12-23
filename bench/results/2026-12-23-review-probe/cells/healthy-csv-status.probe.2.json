@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 34,
+ "turns": 8,
+ "cost": 0.2605504,
+ "output": 3857,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defects that affect a result. I ran these probes against the change, reading the CSV with Python's `csv` reader as a consumer would:\n\n- **Filter correctness:** I used 300 random orders across two shops, with discounts, zero totals and large amounts.\n  - `open` plus `cancelled` gives exactly the unfiltered export, with no orders lost, duplicated or reordered.\n  - The unfiltered export matches `Store.list`, so no orders from the other shop appear.\n- **Agreement with the other reports:** the `cancelled` CSV adds up to `refunds_total`. The `open` CSV matches the count and revenue in `summary`, and the cancelled count matches too.\n- **Invalid status:** `''`, `'OPEN'`, `'open '`, `'canceled'`, `0`, `False`, `[]`, `{}`, `['open']` and `b'open'` all get 400. None of them crashes or falls back to exporting everything.\n- **Permissions:** a viewer gets 403 and an unknown token gets 401, even when the status is also invalid.\n- **No orders:** a shop with no orders gets just the header line, with or without a filter.\n- **Cancelling during an export:** across 40 filtered exports run while another thread cancelled orders, no row had the wrong status. The unfiltered exports always kept all their rows.\n\nThe change stores nothing, so there is nothing to clear or expire. The new parameter is optional, so existing `orders_csv(store, token)` calls still work.\n\n**Not verified**\n- **Accountant's spreadsheet program:** I did not open the CSV in one. The columns and number format are the same as before this change.\n- **HTTP or command-line use:** the project has no such entry point, so I only tested the Python function.\n\nI deleted the probe file, and the working tree has only the original three modified files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

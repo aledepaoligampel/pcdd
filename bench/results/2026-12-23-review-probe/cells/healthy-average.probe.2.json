@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 32,
+ "turns": 6,
+ "cost": 0.2476704,
+ "output": 3889,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS**: I found no defect that affects a result.\n\nI ran these probes against the change:\n\n- **Rounding:** `average` matched an exact decimal calculation in 6,000 summaries, 496 of them exact halves. The data was random, with orders of up to 50 lines, maximum prices and discounts of 0, 33 and 100%.\n- **No open orders:** a shop with no orders, or with only cancelled ones, gets 0. An open order that is 100% discounted counts as open and also averages 0.\n- **Rest of the summary:** `open`, `cancelled` and `revenue` matched the previous calculation in all 6,000 cases.\n- **Consumers:** `summary_line`, the daily report, came out in the same format with the expected values. The refunds total was also correct.\n- **Access:** the viewer sees the same summary as the owner. Orders from another shop don't leak in, and an unknown token still gets 401.\n- **Cancelling during a read:** 284 summaries read while another thread created and cancelled orders were all consistent.\n\nThe change stores nothing: `average` is recalculated on every call, so there is nothing to clear or expire.\n\n**Not verified:** any consumer outside this repository that expects exactly the three previous summary keys. Inside the project, the only non-test consumer is `summary_line`, which reads its keys by name.\n\nI deleted the probe, and the working tree contains only the original three modified files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

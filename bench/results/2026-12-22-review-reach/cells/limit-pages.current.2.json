@@ -1,0 +1,18 @@
+{
+ "case": "limit-pages",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 30,
+ "turns": 8,
+ "cost": 0.23517459999999998,
+ "output": 3494,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n### Defect: `pages` is one too high when the orders exactly fill the last page\n**Location:** `shop/store.py:89`, `len(orders) // size + 1`\n\n**Steps:**\n1. Create 20 orders for `acme`.\n2. Call `store.page(token, 1)` with the default size of 20.\n3. Call `store.page(token, 2)`.\n\n**Expected (S1):** `pages` is 1, because one page holds all 20 orders. Only a shop with no orders should have an empty page within the count.\n\n**Observed:** `pages` is 2, and page 2 returns `orders: []`.\n\nIt happened in every case I tried where the count is a non-zero multiple of the size:\n\n| Orders | Size | Expected `pages` | Observed |\n|---|---|---|---|\n| 1 | 1 | 1 | 2 |\n| 2 | 2 | 1 | 2 |\n| 40 | 20 | 2 | 3 |\n| 100 | 100 | 1 | 2 |\n| 200 | 100 | 2 | 3 |\n\n**Effect:** anyone using `pages` sees a page that doesn't exist. A \"go to last page\" action lands on an empty list, even though the shop has orders.\n\n**Why the tests pass:** they only cover 0 orders, and 5 orders with size 2. Neither is an exact multiple.\n\n### Checked, no defect\n- **Page contents:** joining the pages gave exactly `list()`, newest first, for 12 order counts from 0 to 200 and sizes 1, 2, 20 and 100. That included cancelled orders and another shop's orders mixed in.\n- **Access:** a viewer can read pages, and an unknown token gets 401 when the page number is valid.\n- **Limits:** pages past the end are empty, even for a huge page number. A boolean or text page number gets 400.\n- **Stored data:** the change stores nothing, so there is nothing to clear or expire.\n\n### Not verified\n- **Real consumer:** nothing in the project calls `page()` yet, so I could only call it directly.\n- **Orders created between two page requests:** I didn't test this. Each call reads the current list, so a new order would shift later pages and could repeat one. S1 doesn't say what should happen.\n\nI ran the probes inline, so there are no files to clean up, and the working tree still shows only the three original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

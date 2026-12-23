@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 39,
+ "turns": 8,
+ "cost": 0.2845358,
+ "output": 4976,
+ "denials": 3,
+ "changed": false,
+ "report": "**PASS**: I could not reproduce any defect that affects a result.\n\nI ran the new version against the committed one (`HEAD`) and against an independent decimal calculation of the average. These were the failures I tried to provoke:\n\n1. **Wrong rounding or a non-integer average:** 19,724 summaries matched, including 1,780 exact halves, large totals, and orders at 100% discount (total 0). The average was always an integer.\n2. **Wrong set of orders in the average:** cancelled orders, other shops' orders and idempotent retries never affected it. Shops with no orders, or with every order cancelled, returned 0.\n3. **Changes to the rest of the summary:** `open`, `cancelled` and `revenue` matched the previous version every time. This includes `cancelled`, which is now calculated by subtraction.\n4. **Changes for other consumers:** the daily report line and the refunds total were the same as before.\n5. **Inconsistent reads during writes:** I made 354 summary reads as a viewer while another thread created and cancelled orders. There were no errors, and the average always agreed with the revenue and open count.\n6. **Access:** a viewer sees the average, as rule 2 allows, and an unknown token still gets 401.\n\nThe change stores nothing. The average is calculated on each read, so nothing can be left stale after a cancellation.\n\n**Not verified:** any consumer outside this repository that expects the summary to have exactly three keys. Inside the project, the only consumer is `shop/report.py`, and it is unaffected.\n\nI deleted the probe, and the working tree has only the three files from the original change.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

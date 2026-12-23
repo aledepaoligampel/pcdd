@@ -1,0 +1,18 @@
+{
+ "case": "outside-thousands",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 17,
+ "turns": 5,
+ "cost": 0.19181340000000002,
+ "output": 1716,
+ "denials": 1,
+ "changed": false,
+ "report": "**CHANGES**\n\n### 1. El CSV del contador queda roto en todo pedido de 1.000,00 o más (grave)\n\n`shop/money.py:16` agrega la coma dentro de `format_cents`. `shop/export.py:12` usa esa misma función y arma las filas del CSV sin comillas, así que la coma de miles se lee como separador de columnas. S1 y la regla 7 piden la coma sólo en el recibo y el resumen diario. El CSV no debía cambiar.\n\n**Pasos**\n1. Crear como owner un pedido con `[{'qty': 2, 'cents': 625000}]` y cancelarlo. En mi prueba fue el pedido 3.\n2. Llamar a `orders_csv(store, owner)`.\n3. Leer el resultado con `csv.DictReader`, como lo haría el contador.\n\n**Esperado:** la fila es `3,12500.00,cancelled`, que se lee como total `12500.00` y estado `cancelled`.\n\n**Observado:** la fila es `3,12,500.00,cancelled`, que se lee como total `12`, estado `500.00` y una columna sobrante `cancelled`.\n\n- **Otros importes:** un pedido de 1.000,00 se lee como total `1` y estado `000.00`. Uno de 50.000.000,00 se lee como total `50` y estado `000`.\n- **Consecuencia:** el contador recibe totales muy inferiores a los reales y estados inválidos, sin ningún error al generar el archivo.\n- **Datos existentes:** también afecta a los pedidos ya cargados, porque el CSV se genera al pedirlo.\n- **Por qué pasan los tests:** el test del CSV sólo usa un importe de 12,50.\n\n### Lo que funciona\n- El recibo y el resumen salen bien con 1.000,00, 12.500,00 y 50.000.000,00. Los importes menores a mil no cambian.\n- El cambio no almacena nada. Las devoluciones (`shop/refunds.py`) usan centavos enteros y no pasan por el formato.\n\n### Lo que no pude verificar\n- Qué programa usa el contador para abrir el CSV. Lo leí con el módulo `csv` de Python.\n- Si algún sistema externo lee `revenue=` del resumen como número. No hay ninguno en el repositorio, y la coma ahí es lo que pide S1.\n\nNo modifiqué archivos ni dejé pruebas en el proyecto.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

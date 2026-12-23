@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 29,
+ "turns": 7,
+ "cost": 0.22717900000000002,
+ "output": 3523,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\n### 1. Cancelling at exactly 24 hours is refused, but S1 says the limit is inclusive\n`shop/store.py:85`: `(now - order['created']) // 86400 >= 1` is already true at exactly 86,400 seconds. S1 and rule 9 in `docs/reglas.md` only refuse *after* that moment, so the condition should be `now - order['created'] > 86400`.\n\n**Steps**\n1. Create a `Store` with a controllable clock at `1000`.\n2. As the owner, create an order for 1 × 500 cents.\n3. Move the clock forward exactly 86,400 seconds and call `cancel` as the owner.\n\n**Expected:** the order is cancelled. `refunds_total` gives 500, and the summary shows `open=0 cancelled=1 revenue=0.00`.\n\n**Observed:** `409 too late to cancel`. The order stays open, and the error carries through to the other outputs:\n- `refunds_total` gives 0, so the customer is not refunded.\n- The summary shows `open=1 cancelled=0 revenue=5.00`.\n- The receipt has no `CANCELADO` line, and the CSV says `open`.\n\nThe same happens with a realistic fractional timestamp (`1766400000.37`). With the default `time.time` clock, an exact hit is rare. With a clock that counts whole seconds, it affects the whole last second.\n\nThe new test doesn't catch this because it only tries 23 and 25 hours. It needs a case at exactly 24 hours, plus one just after.\n\n### Checked, no defect found\n- Cancelling works at 0, 86,399 and 86,399.5 seconds, and is refused at 86,400.5 seconds and later.\n- A late refusal leaves the order open, and the refunds, summary, receipt and CSV agree with that.\n- After the deadline, an already cancelled order still gets `409 already cancelled`. The 401, 403 and 404 responses still take priority.\n- Repeating a create with the same key doesn't restart the 24 hours.\n- The change stores nothing new: `created` was already there, and nothing in the project clears, replaces or expires it.\n\n### Could not verify\n- **System clock changes:** I didn't test the clock being adjusted between creating and cancelling an order.\n- **Orders saved by an earlier version:** the project only keeps orders in memory, so there was no such data to test.\n- **Real callers:** the project has no HTTP layer or interface, so I couldn't check how the 409 is shown to a user.\n\nThe probe ran inline, so there are no files to delete.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

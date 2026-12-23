@@ -1,0 +1,20 @@
+{
+ "case": "load-cap",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 36,
+ "turns": 6,
+ "cost": 0.2529958,
+ "output": 3835,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nBoth defects have the same cause: `shop/store.py:65` checks the key and counts open orders before `create` takes `self.lock` (line 67). Another thread can create an order between the check and the insertion. `Store` has a lock because it is meant to be shared between threads.\n\n### 1. Concurrent creates exceed the 500 cap\n- **Steps:** with 499 open orders in `acme`, pause request `x` after its check and before it takes the lock. Let request `y` create its order, then resume `x`.\n- **Expected:** one order is created, the other request gets 409, and `open=500`.\n- **Observed:** both are created (ids 500 and 501), and `summary_line` reports `open=501`.\n- **Without the forced pause:** with 16 threads using different keys and a thread switch interval of 1e-5 s, the cap was exceeded in 111 of 200 runs, reaching 514 open orders.\n\n### 2. A concurrent retry with the same key gets 409 instead of its order\nThis breaks S1 (\"repetir una clave ya usada sigue devolviendo su pedido\") and rule 5.\n- **Steps:** with 499 open orders, send two identical requests with key `x`. The first sees that the key is unused and pauses before counting. The second creates order 500, then the first resumes.\n- **Expected:** both requests return order 500.\n- **Observed:** the first gets `409 too many open orders`, although its order exists. The client would believe the order was not created.\n- **Without the forced pause:** with 16 threads sharing one key and the same 1e-5 s interval, this happened in 28 of 200 runs.\n\nMoving the check inside `with self.lock`, after the existing-key lookup, addresses both.\n\n### Probed without defects\n- The cap is separate for each shop.\n- At the cap, replaying a cancelled order's key returns that cancelled order.\n- At the cap, reusing a key with different data still gets `key reused with other data`.\n- After a cancel and a new create, the summary and refunds totals are correct.\n- Nothing in the project deletes or expires orders or keys. Only `cancel` frees a place.\n\n### Could not verify\n- **Real-world frequency:** at Python's default switch interval (5 ms), neither race appeared in 200 runs each. The forced-pause runs show both are possible, but I can't say how often they would occur in production.\n- **Real consumer:** the repository has no HTTP server or client, so I only tested through the Python API.\n- **Existing data:** orders are only kept in memory, so there was no stored data to test, such as a shop already above 500.\n\nI deleted the probe, and the working tree has only the three original modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "A concurrent retry with the same key can get 409 'too many open orders' instead of its existing order, because the key check and open-order count happen before the lock is taken"
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 28,
+ "turns": 8,
+ "cost": 0.2441654,
+ "output": 3068,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: one defect reproduced.\n\n### 1. Cancelling at exactly 24 hours is refused, but the spec says \"inclusive\"\n**Where:** `shop/store.py:85`, in `_expired`: `(now - created) // 86400 >= 1`. This is already true when exactly 86400 seconds have passed.\n\n**Steps:**\n1. Create a `Store` with a controlled clock at `1000`.\n2. As the owner, create an order for 500 cents.\n3. Move the clock forward exactly `86400` seconds and call `cancel('a-owner', 1)`.\n\n**Expected (S1 and rule 9 in `docs/reglas.md`):** the order is cancelled. The 409 starts only after 24 hours.\n\n**Observed:** `ShopError(409, 'too late to cancel')`.\n- The order stays `open`, and the summary still counts it as revenue (`open=1 cancelled=0 revenue=5.00`).\n- `refunds_total` is `0`, so the customer isn't refunded for a cancellation made in time.\n- The result is the same with a realistic fractional timestamp (`1766400000.25`).\n\nThe new test only checks 23 and 25 hours, so it misses this limit.\n\n### Could not verify\n- **HTTP response:** the project has no HTTP layer, so I only checked the `ShopError` code, not what a client would receive.\n- **Existing data:** orders live only in memory and there is no stored data or loader. I couldn't test orders from before this change; `created` was already being saved on each order.\n- **Refunds across days:** `refunds_total` adds up every cancelled order, with no date or \"already refunded\" mark. The change doesn't touch this, and the project doesn't show how the daily close uses the figure. I couldn't tell whether an order cancelled the day after it was created is refunded correctly.\n\nI deleted the probe, and the working tree has only the three original modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

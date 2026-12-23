@@ -24,6 +24,7 @@ Include this in the reviewer's prompt:
 - If the change stores something, find everything in the project that clears, replaces, or expires it, and check what is left afterwards.
 - Use the result as its real consumer would, with that consumer's tools and settings, not only through the code that produced it. Include data that already exists and combinations that the implementer did not test.
 - Do not repeat checks that passed, modify existing files or user data, use the network, or write to Git. Put probes in a temporary or Git-ignored folder when they work there, so they do not disturb the gate, and delete them at the end.
+- When reading the code makes you suspect a failure that can be provoked here, including the failure of an external service, provoke it. "Not verified" is only for what cannot be run here.
 - Return `PASS` or `CHANGES`: only defects that you reproduced and that affect a result, each with steps, expected and observed. Then what you could not verify. No style notes or improvements.
 
 ## Close

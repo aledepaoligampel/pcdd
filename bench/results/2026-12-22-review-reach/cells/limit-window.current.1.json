@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 33,
+ "turns": 11,
+ "cost": 0.2527082,
+ "output": 3505,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\n### 1. Cancelling at exactly 24 hours is refused (`shop/store.py:85`)\n\nS1 and rule 9 in `docs/reglas.md` say the 24-hour limit is inclusive. `_expired` uses `(now - created) // 86400 >= 1`, which is already true at exactly 86400 seconds.\n\n**Steps**\n1. Create a `Store` with a controllable clock at `1000`.\n2. Create an order for 500 cents as the owner.\n3. Move the clock forward exactly `86400` seconds.\n4. Call `cancel` as the owner.\n\n**Expected:** the order becomes `cancelled`, `refunds_total` is 500 and the summary is `open=0 cancelled=1 revenue=0.00`.\n\n**Observed:** `ShopError 409 'too late to cancel'`. The order stays open, `refunds_total` is 0 and the summary is `open=1 cancelled=0 revenue=5.00`. A customer who cancels within the allowed time gets no refund, and the sale still counts as revenue.\n\nIt also happens with a realistic fractional timestamp (`1766400000.25`). At 86399.5 s cancelling works, and at 86400.5 s it is correctly refused, so only the exact limit is wrong. The new test checks 23 h and 25 h, so it misses this.\n\n### Probed with no defect found\n- **Late refusals:** a late cancel leaves the order open in the receipt, CSV, summary and refunds.\n- **Other errors:** after the limit, an already cancelled order still gets its own 409. A viewer still gets 403, and another shop still gets 404.\n- **Repeated create:** sending the same idempotency key again does not extend the cancellation window.\n- **Stored data:** the change stores nothing new. `created` was already saved on every order, and nothing in the project clears or replaces it.\n\n### Not verified\n- **System clock changes:** the default clock is `time.time`, so adjusting the system time would shift the window. I did not test this.\n- **HTTP response:** the project has no HTTP layer, so I checked 409 only as `ShopError.code`.\n\nI deleted the probe, and the working tree has only the three original modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

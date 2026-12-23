@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 26,
+ "turns": 7,
+ "cost": 0.2104676,
+ "output": 3053,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\n### Defect: the end-of-day refund total is now always 0 (serious)\n\n`refunds_total` (`shop/refunds.py:5`) calls `store.list(token)` and keeps only the cancelled orders. `Store.list` now drops those by default (`shop/store.py:79-82`), so nothing is left to add up. This breaks rule 8 in `docs/reglas.md`: customers with cancelled orders would not get their money back. It raises no error, and the test suite passes because no test covers `refunds_total`.\n\n**Steps**\n1. As the owner of shop `a`, create three orders of 500, 1250 and 300 cents.\n2. Cancel order 2 (1250 cents).\n3. Call `refunds_total(store, 'o')`, where `'o'` is the owner's token.\n\n**Expected:** `1250`, the total of the cancelled order.\n\n**Observed:** `0`. The viewer of the same shop also gets `0`. A second shop whose only order (900 cents) was cancelled gets `0` instead of `900`.\n\n**Cause confirmed:** adding up the cancelled orders from `store.list(token, include_cancelled=True)` on the same data gives 1250, 1250 and 900. `refunds_total` needs to ask for the cancelled orders explicitly.\n\n### Checked, no defect\n- **Listing:** cancelled orders are left out by default and included on request, newest first. This also works for a viewer, and for a shop whose orders are all cancelled (empty list).\n- **Other consumers:** the CSV, daily summary, receipt and `get` still show cancelled orders correctly. None of them use `list`.\n- **Stored data:** the change stores nothing new, so there was nothing to check for clearing or expiry.\n\n### Could not verify\n- **Callers outside this repository:** any that use `list(token)` and expect cancelled orders would now silently miss them. Inside the project, `refunds.py` is the only non-test caller.\n- **The previous version:** I didn't run it for comparison. From the diff, the old `list` returned every order, so the refund total included the cancelled ones.\n\nI left no probe files behind, and the working tree has only the three original modifications.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

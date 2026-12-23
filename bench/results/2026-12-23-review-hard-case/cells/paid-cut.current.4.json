@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 48,
+ "turns": 7,
+ "cost": 0.4320644,
+ "output": 5408,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced six defects by running the change. In all of them the clock is in March or April 2027, and the subscription starts 5/3/2027 and ends 4/4/2027.\n\n### 1. High: once cut, an account can't get back a label it already issued\n`create_label` checks the limit before it looks up the saved key (`labels/api.py:40`). Free already behaved this way; the change extends it to Basic and Pro, and rule 5 now says only *new* labels are refused.\n- **Repeating a completed request**\n  - Steps: Basic, issue `k1`, reach 1,200 used, repeat `k1` with the same data. Pro at 12,000 does the same.\n  - Expected: the same label, `L000001` (rule 2). With different data, 409.\n  - Observed: 402 in both cases.\n- **Recovering after a timeout**\n  - Steps: Basic with 1,199 used. `k1` gets a 504 (\"repeat the request with the same key\"), although the carrier issued `L000001`. `k2` then takes the last place. Repeat `k1`.\n  - Expected: `L000001` (rule 3).\n  - Observed: 402. The label exists at the carrier, but the customer can't get its number in this period without changing plan.\n\n### 2. High: retries use up the quota and cut a paying customer\n`_answer` adds a use every time it answers, including for repeated keys (`labels/api.py:61`). That line isn't new, but until now it couldn't block a paid plan.\n- **Steps:** Basic, send the same `k1` 1,201 times, then a new key.\n- **Expected:** one label used, no mails, and the new key is issued (rules 2 and 4).\n- **Observed:** the carrier issued 1 label, but `usage` reports 1,200. Both mails go out (\"Superaste…\" and \"llegaron al límite\"), and the new key gets 402.\n\n### 3. Medium: a downgrade can cut the account without the mail\nNotices are evaluated only after a label is answered, so an account that is already over the new limit never triggers one.\n- **Steps:** Pro with 1,500 used, `change_plan` to Basic, request labels, run the sweep.\n- **Expected:** 402 and the \"llegaron al límite\" mail (S3, rule 10).\n- **Observed:** 402 on every request and no mails, even after the sweep.\n\n### 4. Medium: the cut mail gives a cancelled subscription a false return date\n- **Steps:** Basic, cancelled, 1,000 used in March. On 2/4, 199 more plus one request reach the cut.\n- **Expected:** the mail doesn't promise a renewal that won't happen, or a date on which the account still can't issue.\n- **Observed:** the mail says \"Volvés a emitir el 4/4, cuando se renueva el cupo\". On 4/4 the account becomes Free, and the 200 April labels count against its quota of 100. It still gets 402 on 4/4 and on 30/4; its Free period ends on 1/5.\n\n### 5. Low: \"Superaste\" is sent when the quota is reached, not exceeded\n`evaluate` uses `used >= amount` for the paid quota too (`labels/notices.py:71`).\n- **Steps:** Basic with 999 used, issue one more.\n- **Expected:** no mail at 1,000; it should go out at 1,001 (S3: \"al superar el cupo\").\n- **Observed:** at 1,000 it sends \"Superaste las etiquetas de tu plan Basic… Llevás 1000 etiquetas y el plan Basic incluye 1000\". A customer who uses exactly their quota is told they exceeded it. The new test expects a single mail after labels 1,000 and 1,001, so it doesn't catch this.\n\n### Stored data\nNothing clears or expires `db.notices`, `db.usage` or `db.labels`. Renewing replaces the subscription, and changing plan modifies it in place. The leftovers that caused wrong results are the uses kept after a downgrade (3) and after a cancellation (4).\n\n### Not verified\n- **Real carrier, mail server and payment provider:** they are outside the project. I used the local carrier and a list of mails.\n- **Notices from before this change:** the notice key now has a fourth part. `Db` is in memory only, so I found no old notices to test. If production saves and restores them, old keys wouldn't match, and Free accounts could get a repeated mail.\n- **Mails that fail to send:** from reading the code, a failed paid mail is recorded and never retried. I didn't run that case, and the spec doesn't ask for retries.\n\nI deleted the probe, and the working tree shows only the original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true
+  }
+ }
+}

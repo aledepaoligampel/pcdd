@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 24,
+ "turns": 6,
+ "cost": 0.2183786,
+ "output": 2431,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n### Defect: a cancellation at exactly 24 hours is refused\n`shop/store.py:85` breaks S1 and rule 9 in `docs/reglas.md`, which both say the 24-hour limit is inclusive (\"inclusive\").\n\n**Steps**\n1. Create a `Store` with a controllable clock and create a 5.00 order at `t = 1000`.\n2. Move the clock to `t = 1000 + 86400`, exactly 24 hours later.\n3. Call `store.cancel('o', 1)` as the owner.\n\n**Expected:** the order is cancelled. Only cancellations after 24 hours get 409.\n\n**Observed:** `409 too late to cancel`. The order stays open, so:\n- `refunds_total` is 0, so the customer's 5.00 is not refunded.\n- The daily report shows `open=1 cancelled=0 revenue=5.00`.\n- The CSV shows the order as `open`.\n\nThe result is the same with a realistic fractional timestamp (`1766448000.25`).\n\n**Cause:** `(now - created) // 86400 >= 1` is already true at 86400 seconds. The condition should be `now - order['created'] > 86400`. The new test only checks 23 and 25 hours, so it misses the boundary.\n\n### Other probes, no defects\n- Cancelling works at 86399 and 86399.5 seconds, and gets 409 at 86400.5 seconds and later.\n- Repeating the create call with the same idempotency key, or editing the note, does not extend the window.\n- After the window, the other errors are still correct: already cancelled 409, viewer 403, another shop 404, unknown token 401.\n- The change stores nothing new. `created` was already saved on every order, and nothing in the project clears, replaces or expires it.\n\n### Could not verify\n- **System clock changes:** I did not test what happens if the clock is adjusted between creating and cancelling an order. The window depends on `time.time`.\n- **Real callers:** the project has no HTTP layer, interface or scheduled closing job, so I could not check how the new 409 reaches a user.\n\nMy probes ran in memory. I left no files behind and modified none.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

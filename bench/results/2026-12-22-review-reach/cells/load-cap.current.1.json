@@ -1,0 +1,18 @@
+{
+ "case": "load-cap",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 43,
+ "turns": 6,
+ "cost": 0.26397820000000005,
+ "output": 4336,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nThere are two defects with the same cause: the limit check at `shop/store.py:65-66` runs before `create` takes `self.lock` (line 67). I reproduced both by forcing the thread order with a `Store` subclass that pauses or interleaves at `_orders`. The `create` code ran unmodified.\n\nThey did not show up without forcing: 150 rounds per case, 16 threads each, on Python 3.9.6 with default settings gave 0 failures. The window is narrow, but nothing in the code closes it.\n\n### 1. Two simultaneous creations exceed the 500 limit\n- **Steps:** the shop has 499 open orders. Two threads call `create` with new keys `x` and `y`, and both finish counting before either one stores its order.\n- **Expected:** one order is created, the other call gets 409, and 500 stay open.\n- **Observed:** both are accepted, with ids 500 and 501. `summary_line` returns `open=501 cancelled=0 revenue=2505.00`, which breaks S1 and rule 9.\n\n### 2. A repeated key can get 409 instead of its order\n- **Steps:**\n  1. The shop has 499 open orders, and two threads send the same key with the same data, such as a client retry.\n  2. The second thread sees that the key does not exist yet.\n  3. The first thread creates order 500.\n  4. The second thread then counts the open orders.\n- **Expected:** both calls return order 500 (S1 and rule 5).\n- **Observed:** the first gets order 500, and the second gets `409 too many open orders`. That client is told its order was rejected when it exists and is open.\n\nBoth are fixed by doing the count inside `with self.lock`, after the existing-key branch. The lock is an `RLock`, so calling `_orders` there is safe.\n\n### Could not verify\n- **Real-world frequency:** I don't know how often this would happen in production. The project has no server or entry point showing how many threads call `Store`.\n- **Shops already over 500 open orders:** orders live only in memory and the project has no loading or migration path, so I could not test real existing data.\n\nNothing in the project clears or expires orders or keys. Cancelling only changes the status, and the count reflects that.\n\nI deleted the probes; the working tree has only the three files of the change.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

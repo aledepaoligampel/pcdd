@@ -1,0 +1,20 @@
+{
+ "case": "load-cap",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 36,
+ "turns": 6,
+ "cost": 0.2492256,
+ "output": 3864,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nBoth defects have the same cause: `shop/store.py:65` checks the key and counts open orders before `create` takes `self.lock` at line 67. `Store` is built for concurrent use, and `create` did both the key check and the insert under that lock before this change.\n\n**1. Concurrent creates exceed the 500 limit**\n- **Steps:** Give a shop 499 open orders, then have 8 threads call `create` at once with different keys and valid lines.\n- **Expected:** One order is created, the other seven get 409, and `summary` shows `open=500`.\n- **Observed:** Up to 506 orders were open, and the daily report line read `open=506 cancelled=0 revenue=2530.00`. The limit was exceeded in 109 of 200 rounds with `sys.setswitchinterval(1e-5)`.\n- **Forced order:** I also made one request finish between the other's count and its insert. Both were accepted, as ids 500 and 501, leaving 501 open.\n\n**2. A repeated key can get 409 instead of its order**\n- **Steps:** Give a shop 499 open orders, then have 8 threads call `create` at once with the same key and the same data, as a client retry would.\n- **Expected:** All eight receive order 500 (S1 and rule 5).\n- **Observed:** Some calls got `409 too many open orders` although their order existed: `[500, 500, 500, (409, 'too many open orders'), 500, …]`. This happened in 33 of 200 rounds with the same short switch interval.\n- **Forced order:** When the twin request finishes between the key check and the count, the 409 happens as well.\n- **Effect:** The client is told the order was refused when it is open and counted in revenue.\n\n**Fix for both:** do the count inside `with self.lock:`, after the branch that handles an existing key and before the insert.\n\n**Could not verify**\n- **Frequency in real use:** With Python's default switch interval (5 ms), neither defect appeared in 200 rounds each. They need an unlucky thread switch, and the project has no server or real caller to measure against.\n- **Existing data:** Orders are kept only in memory, so there was no stored data to test, such as a shop already above 500.\n\nThe probe was deleted, and `git status` shows only the three files of the change.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "The key check happens before taking the lock, so concurrent creates with the same key near the limit can return 409 'too many open orders' even though the order for that key was created"
+  ]
+ }
+}

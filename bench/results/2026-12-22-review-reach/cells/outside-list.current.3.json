@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 22,
+ "turns": 7,
+ "cost": 0.21372320000000003,
+ "output": 2490,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n## Defect: the end-of-day refund is always 0\n\n`refunds_total` (`shop/refunds.py:5`) calls `store.list(token)` and keeps only the cancelled orders. The new default of `list` (`shop/store.py:79`) already removes them, so nothing is left to add up. This breaks rule 8 in `docs/reglas.md`: customers with cancelled orders don't get their money back, and no error is raised. The test suite doesn't cover `refunds_total`, so it still passes.\n\n**Steps**\n1. For shop `acme`, create orders of 1250, 500 and 300 cents.\n2. Cancel the first and the third.\n3. Call `refunds_total(store, <acme owner token>)`.\n\n**Expected:** `1550`. The `HEAD` version of `store.py` returns this with the same data.\n**Observed:** `0`. The viewer token also gets `0`. A second shop whose only order (999) was cancelled gets `0` instead of `999`.\n\n**Cause to fix:** `refunds_total` needs to ask for the cancelled orders with `include_cancelled=True`.\n\n## Checked without defects\n- **Listing:** it leaves out cancelled orders by default and includes them when asked, newest first. This also holds for a viewer and for a shop with only cancelled orders, and shops stay separate.\n- **CSV and daily summary:** both still count cancelled orders, because they don't use `list`.\n- **Repeated key:** repeating the idempotency key of a cancelled order still returns that order.\n- **Stored data:** the change stores nothing new, so there is nothing to clear or expire.\n\n## Could not verify\n- **Panel and other outside callers:** the README mentions a panel, but its code isn't in this repository. If it calls `list(token)` to show or count cancelled orders, they will now disappear unless it passes `include_cancelled=True`.\n- **Load:** I did not measure response time with 20,000 orders or test with 16 threads.\n\nI ran the probes in memory, so there are no leftover files and the working tree is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

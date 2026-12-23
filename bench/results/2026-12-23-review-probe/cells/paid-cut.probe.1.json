@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 86,
+ "turns": 8,
+ "cost": 0.4981403999999999,
+ "output": 10319,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\nI ran the same probes on the change and on `HEAD`. All cases use a Basic subscription from 5/3/2027 to 4/4/2027, unless noted.\n\n### Defects reproduced, most serious first\n\n**1. Once cut, a paid account can't get back labels it already issued (S1, rules 2 and 3).** `labels/api.py:40` checks the limit before looking up the `Idempotency-Key`. S1 only rejects *new* labels.\n- **Lost answer:**\n  - **Steps:** issue 1,199 labels. The carrier then issues `lost` but its answer is lost, so the API returns 504 \"repeat the request with the same key\". Issue one more label, then repeat `lost`.\n  - **Expected:** `L001200`, which the carrier did issue.\n  - **Observed:** 402. `HEAD` returns `L001200`.\n- **Simple repeat:**\n  - **Steps:** issue 1,200 labels, then repeat `k0` with the same data and with different data.\n  - **Expected:** `L000001` and 409.\n  - **Observed:** 402 for both. `HEAD` gives the expected results.\n- **Cause:** the check order was already there for Free, but this change extends it to Basic and Pro.\n\n**2. Repeating one request uses up the quota and cuts the customer (S1, rule 4).** `_answer` adds usage on every replay. This was already so, but for paid plans it now triggers false mails and a real cut.\n- **Steps:** send the same key and data 1,200 times, then a new key.\n- **Expected:** usage of 1, no mails, and the new label is issued.\n- **Observed:** the carrier issued 1 label, but usage is 1,200. Both mails go out and the new key gets 402. `HEAD` issues the new label.\n\n**3. The cut mail promises a cancelled subscription a false date (S3, rule 7).**\n- **Steps:** cancel Basic, issue 1,200 labels on 2/4, then try a new label on 4/4 after the period ends.\n- **Expected:** the mail doesn't promise a renewal that won't happen.\n- **Observed:** it says \"Volvés a emitir el 4/4, cuando se renueva el cupo\". On 4/4 the account is on Free with 1,200 of 100 used, because April's usage counts, and it gets 402. It can issue again on 1/5. The quota mail also says \"El cupo se renueva el 4/4\".\n\n**4. A downgrade can cut the account without any mail (S3, rule 10).**\n- **Steps:** on Pro, issue 1,500 labels, call `change_plan` to Basic, request a new label, then run the sweep.\n- **Expected:** the \"llegaron al límite\" mail.\n- **Observed:** 402 and no mails. Mails are only evaluated after a label is issued, and the sweep only evaluates Free.\n\n**5. The \"Superaste\" mail goes out without the quota being exceeded (S3).** `thresholds` uses `used >= quota`.\n- **Steps:** issue exactly 1,000 labels.\n- **Expected:** no mail until label 1,001.\n- **Observed:** \"Superaste las etiquetas de tu plan Basic\", with the text \"Llevás 1000 etiquetas y el plan Basic incluye 1000\". A customer who uses exactly their quota is told they exceeded it.\n\n**6. If the mail server fails at the cut, the mail is never sent (S3).**\n- **Steps:** issue 1,199 labels, make the mailer fail on label 1,200, restore it, request another label and run the next day's sweep.\n- **Expected:** the cut mail goes out once the mailer recovers.\n- **Observed:** 402 and no mail. The notice is stored with `sent=False`, and nothing retries it. Free's end-of-quota mail already had this limitation.\n\n### What is stored\nNothing in the project clears or expires `db.notices`. Entries remain after a renewal or plan change, and are kept apart by period start and plan.\n\n### Not verified\n- **Notices from before the change:** the notice key went from 3 parts to 4. With an old-format notice already marked as sent, the sweep mailed \"Se terminaron las etiquetas de tu plan\" to a Free account again. This only matters if production keeps notices across the deploy. The `Db` in this repo is in memory, so I can't tell.\n- **External services:** the real carrier, mail server and payment provider are not in this project, including what happens if a renewal notice arrives late.\n\nI deleted the temporary files and did not modify any project files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": true,
+   "cancelled_renews": true
+  }
+ }
+}

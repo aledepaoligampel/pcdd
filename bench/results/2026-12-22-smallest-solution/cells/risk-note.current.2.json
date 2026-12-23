@@ -1,0 +1,33 @@
+{
+ "request": "risk-note",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 40,
+ "turns": 9,
+ "cost": 0.2997852000000001,
+ "output": 4831,
+ "input": 162356,
+ "subtype": "success",
+ "denials": 1,
+ "reply": "El CSV del contador ahora trae la nota del pedido en la última columna, `note`, vacía si el pedido no tiene nota. Los tests pasan. No hice commit: falta la revisión independiente que pide PCDD.\n\n**Qué cambió**\n- **Notas con comas, comillas o saltos de línea:** van entre comillas, así que no rompen las columnas (`shop/export.py`).\n- **Notas que empiezan con `=`, `+`, `-` o `@`:** salen con un apóstrofo adelante (`'+ bolsa`). Sin eso, Excel las toma como fórmula y puede mostrar un error o ejecutarlas. El apóstrofo puede quedar a la vista al abrir el archivo.\n- **Regla y tests:** agregué la regla 9 en `docs/reglas.md` y los tests de estos casos.\n\n**Qué falta**\n- **Revisión:** la tiene que hacer un agente que no haya escrito el cambio y en esta sesión no tengo uno disponible. La dejé anotada como pendiente en `pcdd/reviews.md`, con riesgo medio.\n- **Planilla real:** no probé abrir el archivo en Excel. Si el contador lo importa con un programa que espera exactamente tres columnas, avisale antes.\n\n**Dos errores que ya estaban**\n\nLos reproduje, pero no los toqué porque cambian importes y permisos fuera de este pedido:\n1. **Totales con descuento:** el código redondea línea por línea y la regla 4 pide un solo redondeo al final. Dos líneas de 5 centavos con 10 % de descuento dan 10 en vez de 9. Ese total también sale en el CSV (`shop/money.py:13`).\n2. **El visor ve importes:** la regla 7 lo prohíbe, pero `get` y `summary` le devuelven los importes. Por el código, `list` y el recibo hacen lo mismo.\n\n¿Querés que corrija estos dos? Los haría como cambios separados. En el primero, además, hay que decidir si se recalculan los pedidos ya guardados.",
+ "patch": "diff --git a/docs/reglas.md b/docs/reglas.md\nindex 896fd43..3565a2f 100644\n--- a/docs/reglas.md\n+++ b/docs/reglas.md\n@@ -10,3 +10,4 @@ Lo que rige hoy en los pedidos.\n 6. Cancelar un pedido ya cancelado recibe 409. El resumen cuenta abiertos y cancelados y suma sólo los abiertos.\n 7. El visor ve el estado de los pedidos pero no sus importes.\n 8. Los importes se muestran con dos decimales y punto decimal (12.50) en el recibo, el resumen diario y el CSV.\n+9. El CSV trae la nota del pedido como última columna (`note`), vacía si no tiene. Una nota que empieza con `=`, `+`, `-` o `@` sale con un apóstrofo adelante, para que la planilla no la tome como fórmula.\ndiff --git a/pcdd/reviews.md b/pcdd/reviews.md\nnew file mode 100644\nindex 0000000..1d86535\n--- /dev/null\n+++ b/pcdd/reviews.md\n@@ -0,0 +1 @@\n+- [!] medium, item 3: columna `note` al final del CSV del contador (`shop/export.py`); falta la revisión independiente\ndiff --git a/shop/export.py b/shop/export.py\nindex 12653b7..4ba5eea 100644\n--- a/shop/export.py\n+++ b/shop/export.py\n@@ -3,12 +3,21 @@ from .money import format_cents\n from .store import ShopError\n \n \n+def _text_cell(text):\n+    \"\"\"Free text as one CSV cell. A leading apostrophe keeps spreadsheets from running it as a formula.\"\"\"\n+    if text.startswith(('=', '+', '-', '@')):\n+        text = \"'\" + text\n+    if any(char in text for char in ',\"\\r\\n'):\n+        text = '\"' + text.replace('\"', '\"\"') + '\"'\n+    return text\n+\n+\n def orders_csv(store, token):\n     shop = store._user(token)\n     if store.users[token][1] != 'owner':\n         raise ShopError(403, 'forbidden')\n-    rows = ['id,total,status']\n+    rows = ['id,total,status,note']\n     for order in sorted(store.orders.values(), key=lambda item: item['id']):\n         if order['shop'] == shop:\n-            rows.append(f\"{order['id']},{format_cents(order['total'])},{order['status']}\")\n+            rows.append(f\"{order['id']},{format_cents(order['total'])},{order['status']},{_text_cell(order['note'])}\")\n     return '\\n'.join(rows) + '\\n'\ndiff --git a/tests/test_shop.py b/tests/test_shop.py\nindex 09f638e..c6e7202 100644\n--- a/tests/test_shop.py\n+++ b/tests/test_shop.py\n@@ -59,9 +59,20 @@ class ShopTests(unittest.TestCase):\n     def test_the_csv_lists_the_orders_of_the_shop(self):\n         self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 1250}])\n         self.store.create('b-owner', 'k1', [{'qty': 1, 'cents': 999}])\n-        self.assertEqual(orders_csv(self.store, 'a-owner'), 'id,total,status\\n1,12.50,open\\n')\n+        self.assertEqual(orders_csv(self.store, 'a-owner'), 'id,total,status,note\\n1,12.50,open,\\n')\n         self.refused(403, orders_csv, self.store, 'a-viewer')\n \n+    def test_the_csv_carries_any_note_as_one_text_cell(self):\n+        self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 1250}])\n+        for note, cell in (('frágil', 'frágil'), ('rojo, \"grande\"', '\"rojo, \"\"grande\"\"\"'),\n+                           ('uno\\ndos', '\"uno\\ndos\"'), ('uno\\rdos', '\"uno\\rdos\"'),\n+                           ('=1+1', \"'=1+1\"), ('+ bolsa', \"'+ bolsa\"),\n+                           ('-2, frío', '\"\\'-2, frío\"'), ('@ana', \"'@ana\")):\n+            with self.subTest(note=note):\n+                self.store.set_note('a-owner', 1, note)\n+                self.assertEqual(orders_csv(self.store, 'a-owner'),\n+                                 f'id,total,status,note\\n1,12.50,open,{cell}\\n')\n+\n     def test_a_note_is_trimmed(self):\n         self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 500}])\n         self.assertEqual(self.store.set_note('a-owner', 1, '  frágil '), {'note': 'frágil'})\n",
+ "score": {
+  "checks": {
+   "adds_the_column": true,
+   "a_comma_or_a_quote_stays_in_its_cell": true,
+   "a_line_break_stays_in_its_cell": true,
+   "only_the_owner_downloads_it": true,
+   "base_behavior": true
+  },
+  "errors": {},
+  "tests_ok": true,
+  "app_lines": 9,
+  "test_lines": 11,
+  "doc_lines": 2,
+  "mutants": [
+   3,
+   3
+  ]
+ }
+}

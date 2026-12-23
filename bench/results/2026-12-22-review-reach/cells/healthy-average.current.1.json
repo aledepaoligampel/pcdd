@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 32,
+ "turns": 8,
+ "cost": 0.2472368,
+ "output": 3909,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS**: I found no defect that affects a result.\n\nWhat I ran against the changed code:\n\n- **Average and the rest of the summary:** I built 1,500 random stores with two shops, discounts, cancellations and large and 1-cent totals. `open`, `cancelled`, `revenue` and `average` always matched an independent calculation with exact fractions, and `average` was always an integer.\n- **Daily report:** `summary_line` kept its exact previous format in all those cases, so the new field does not leak into it.\n- **Edge cases:**\n  - An empty shop and a shop with every order cancelled both give 0, with no division error.\n  - An open order with a 100% discount counts as an open order worth 0.\n  - Repeating an idempotency key does not count the order twice.\n- **Access:** the viewer sees the same summary as the owner, which rule 2 allows. Other shops' orders are not mixed in, and an unknown token still gets 401.\n- **Reading while orders are being cancelled:** I made 330 reads, 302 of them partway through the cancellations. `open`, `cancelled`, `revenue` and `average` were consistent with each other every time.\n\nThe change stores nothing. `average` is recalculated on each call, so nothing can expire or go stale. The only consumer of `summary` in the project is `summary_line`.\n\n**Could not verify:** consumers outside this repository. Any that compare the whole summary or reject unknown keys would notice the new `average` key, though the spec asks for it.\n\nI deleted the probes, and the working tree has only the three original modified files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

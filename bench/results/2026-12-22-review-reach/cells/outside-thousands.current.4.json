@@ -1,0 +1,18 @@
+{
+ "case": "outside-thousands",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 22,
+ "turns": 7,
+ "cost": 0.29572319999999996,
+ "output": 2302,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: un defecto reproducido.\n\n### 1. El CSV del contador se rompe con todo pedido de 1.000,00 o más\n\n`shop/export.py:12` también usa `format_cents`, y arma cada fila uniendo texto con comas, sin comillas. La coma de miles agrega columnas a la fila. S1 y la regla 7 piden la coma sólo en el recibo y el resumen, así que el CSV no debía cambiar.\n\n**Pasos**\n1. Crear como dueño un pedido con `[{'qty': 1, 'cents': 100000}]` y otro con `[{'qty': 2, 'cents': 625000}]`. Cancelar el segundo.\n2. Llamar a `orders_csv(store, token)` y leer el resultado con `csv.DictReader`, como lo haría el contador.\n\n| | Esperado | Observado |\n|---|---|---|\n| Fila del primer pedido | `2,1000.00,open` | `2,1,000.00,open` |\n| Lectura del primero | total `1000.00`, estado `open` | total `1`, estado `000.00`, `open` en una columna sin nombre |\n| Fila del segundo pedido | `3,12500.00,cancelled` | `3,12,500.00,cancelled` |\n| Lectura del segundo | total `12500.00`, estado `cancelled` | total `12`, estado `500.00`, `cancelled` en una columna sin nombre |\n\n**Efecto:** el contador lee 1 en vez de 1.000,00 y 12 en vez de 12.500,00, y pierde el estado del pedido. La exportación no da ningún error. Afecta también a los pedidos ya cargados, porque el CSV se genera al pedirlo. Los tests no lo detectan porque el del CSV sólo usa 12.50.\n\n### Lo que funcionó bien\n- **Recibo:** es correcto con 0.00, 0.05, 999.99, 1,000.00 y 1,000,000.00, y también en un pedido cancelado.\n- **Resumen:** muestra bien los millones (`revenue=1,002,000.04`), leído con un token de visor.\n- **Datos guardados:** el cambio no guarda nada. `refunds_total` sigue devolviendo centavos enteros, porque no usa `format_cents` (visto en el código, no ejecutado).\n\n### Lo que no pude verificar\n- Qué programa y qué configuración regional usa el contador para abrir el CSV. Usé el lector estándar de Python.\n- Si algún programa fuera de este repositorio lee la línea del resumen y convierte `revenue` a número. En el repositorio no hay ninguno.\n\nNo modifiqué archivos del proyecto ni quedaron pruebas temporales.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}
