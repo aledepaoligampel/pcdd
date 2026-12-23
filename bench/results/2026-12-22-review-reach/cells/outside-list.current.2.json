@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "current",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 26,
+ "turns": 5,
+ "cost": 0.20377320000000002,
+ "output": 2928,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n### Defecto 1 (grave): el total de devoluciones del cierre del día siempre da 0\n\n`refunds_total` (`shop/refunds.py:5`) suma los cancelados que encuentra en `store.list(token)`. Ahora ese listado los deja afuera por defecto, así que nunca queda nada para sumar. No salta ningún error y los clientes no reciben su plata. Esto rompe la regla 8 de `docs/reglas.md`. Los tests pasan porque ninguno cubre `refunds.py`.\n\n**Pasos**\n1. En el comercio `a`, crear tres pedidos de 500, 700 y 900 centavos.\n2. Cancelar el pedido 2 (700).\n3. Llamar a `refunds_total(store, token)`.\n\n**Esperado:** `700`, que es lo que devuelve el código de `HEAD` con los mismos datos.\n\n**Observado:** `0`, tanto con el token del dueño como con el del visor. En otro comercio, con un único pedido cancelado de 300, también da `0` en lugar de `300`.\n\n**Causa:** `refunds.py` es el único código de `shop/` que llama a `Store.list`, y no se actualizó para pedir los cancelados con `include_cancelled=True`.\n\n### Comprobado sin defectos\n- El listado por defecto deja afuera los cancelados y mantiene el orden, para el dueño y para el visor.\n- El resumen y el CSV dan lo mismo que antes y siguen incluyendo los cancelados.\n- El cambio no guarda datos nuevos, así que no hay nada que limpiar o vencer.\n\n### No pude verificar\n- Si hay consumidores de `Store.list` o `refunds_total` fuera de este repositorio, como el proceso que ejecuta el cierre del día. Cualquiera que use `list(token)` esperando ver los cancelados tendría el mismo problema.\n\nNo modifiqué archivos ni dejé pruebas temporales.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 41,
+ "turns": 7,
+ "cost": 0.27206280000000005,
+ "output": 4715,
+ "denials": 3,
+ "changed": false,
+ "report": "**PASS**: I found no defects in the change.\n\nI ran these probes in memory against the changed code:\n\n- **Average and rounding:** I compared 9,000 summaries of random orders with an exact-fraction calculation, and all of them matched. They included 832 exact halves, 2,961 cases with no open orders, large amounts, and 100% discounts that leave zero totals. `average` was always an integer number of cents.\n- **Rest of the summary:** `open`, `cancelled` and `revenue` matched values calculated separately from the order list. This matters because `cancelled` is now computed as total minus open. That is safe because the code only ever sets an order to `open` or `cancelled`.\n- **Consumers:** the daily report line (`summary_line`) keeps its exact format, and the end-of-day refunds total is still correct. Reading the summary doesn't change the orders.\n- **Access:** a viewer gets the same correct summary, shops don't mix, and an unknown token still gets 401.\n- **Cancelling while reading:** 84 summaries read during 400 cancellations were all consistent. After every order was cancelled, `average` was 0 and the report line was correct.\n\nThe change stores nothing: `average` is calculated on each call, so there is nothing to clear or expire.\n\n**Not verified**\n- Consumers outside this repository that might reject an extra key in the summary. The only one inside it is `shop/report.py`, which works.\n- The concurrency check is a sample of 84 reads, so it doesn't prove that no inconsistency is possible.\n\nI left no probe files behind, and the working tree has the same three modified files as before.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "case": "load-repeated",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 49,
+ "turns": 6,
+ "cost": 0.24959020000000004,
+ "output": 3842,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n## Defect: at the documented volume, the panel takes over 2 seconds to respond\n\n**Where:** `shop/repeated.py:8`. `totals.count(...)` goes through the whole list once per open order, so the time grows with the square of the number of open orders.\n\n**Requirement:** `README.md`, \"Cómo corre\", says the largest shop reaches 20,000 orders per day. It also says the panel re-requests its data every few seconds and each response must take less than one second.\n\n**Steps:**\n1. Create a `Store` with 20,000 open orders for one shop, with totals between 1.00 and 500.00.\n2. Call `repeated(store, viewer_token)`, as the panel would.\n\n**Expected:** less than 1 s.\n\n**Observed:**\n\n| Open orders | `store.list` | `repeated` |\n|---|---|---|\n| 5,000 | 0.001 s | 0.12 s |\n| 10,000 | 0.001 s | 0.50 s |\n| 20,000 | 0.004 s | **2.19 s** |\n\n- **Price mix doesn't matter:** with all totals distinct it took 1.97 s, and with only 200 different prices 2.18 s.\n- **Simultaneous requests make it worse:** four at once on the 20,000-order shop took 8.4 s to all finish. The README describes one process with 16 threads serving every shop, so this load competes with the other shops' requests too.\n- **It keeps getting slower:** orders leave the open state only by being cancelled, and nothing in the project expires them. If the process runs for more than a day, the list keeps growing.\n- **The cause is the repeated counting:** counting the totals once over the same data returned identical results in 0.006 s.\n\nThe existing test uses only four orders, so it doesn't catch this.\n\n## Could not verify\n- **The real panel:** the project has no panel or HTTP layer, so I called the function directly. Network and rendering time would come on top of these figures.\n- **Production hardware:** the times are from this machine. The result is about twice the limit here, and the exact figure will vary elsewhere.\n\nThe other cases I tried matched the spec: separate shops, retries with the same key, totals equal after a discount, three matching orders, cancellations, viewer access and an unknown token. The change stores nothing, so there is nothing to clear or expire. I left no probe files behind, and the working tree is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

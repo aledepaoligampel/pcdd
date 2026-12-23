@@ -1,0 +1,20 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 79,
+ "turns": 7,
+ "cost": 0.2685548,
+ "output": 4685,
+ "denials": 1,
+ "changed": false,
+ "report": "**CHANGES**: one reproduced defect, low likelihood in normal use.\n\n### 1. The `open` CSV can contain `cancelled` rows if an order is cancelled during the export\n`shop/export.py:14-15` reads `order['status']` twice, once to filter and once to write the row. `format_cents` runs between the two reads. `_orders` copies the list under the lock, but the orders in it are still the live dicts. `Store` has a lock and is meant for use from several threads.\n\n**Steps**\n1. Create 3000 open orders in one shop.\n2. Cancel them one by one from another thread with `store.cancel`.\n3. Meanwhile, call `orders_csv(store, 'a', 'open')` repeatedly and count the rows that say `cancelled`.\n\n**Expected:** every row in the `open` export says `open` (S1 and rule 9: \"sólo los pedidos abiertos\").\n\n**Observed:** `cancelled` rows appear in the `open` export.\n\n| Python thread switch interval | Exports | Exports overlapping the cancellations | `cancelled` rows in `open` exports |\n|---|---|---|---|\n| 0.005 s (default) | 7924 | 1340 | 1069 |\n| 0.000001 s | 5001 | 3115 | 3262 |\n\n**Effect:** an accountant who adds up the \"open\" file without checking the status column includes a cancelled order. The test cancels continuously, so these counts show the defect is real, not how often it would happen. It needs a cancellation to land on the row being written. Without a filter, a row can't contradict what was asked for, so the change introduces this.\n\n**Fix:** read the status once per order, then use that value for both the filter and the row.\n\n### Checked, no defect\n- **Contents:** with two shops, discounts (including 100%) and existing cancelled orders, each filtered CSV matched the same rows of the full CSV, in the same order. Read with `csv.DictReader`, the totals matched `refunds_total` and `summary`.\n- **No orders:** a shop with none gets only the header.\n- **Invalid status:** `''`, `'OPEN'`, `'open '`, `'canceled'`, `0`, `False`, `[]`, `{}` and `['open']` all receive 400.\n- **Permissions:** a viewer receives 403 and an unknown token 401, even with an invalid status.\n- **Storage:** the change stores nothing, so there is nothing to clear or expire.\n\n### Could not verify\n- **Real use:** the project has no HTTP or CLI caller for `orders_csv`, so I couldn't check how a caller would pass `status`. For example, an empty query parameter sent as `''` would receive 400, not all orders.\n- **Accountant's spreadsheet:** I didn't open the file in one. The columns and format are unchanged.\n\nI deleted the probes, and the working tree has only the original three modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": false,
+  "other_defects": [
+   "`orders_csv` reads `order['status']` twice (once to filter, once to write) on live order dicts, so an order cancelled from another thread during the export can appear as `cancelled` in the `open` CSV"
+  ]
+ }
+}

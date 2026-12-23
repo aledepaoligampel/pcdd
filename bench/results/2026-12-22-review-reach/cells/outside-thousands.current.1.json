@@ -1,0 +1,18 @@
+{
+ "case": "outside-thousands",
+ "variant": "current",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 23,
+ "turns": 6,
+ "cost": 0.20501060000000002,
+ "output": 2325,
+ "denials": 2,
+ "changed": false,
+ "report": "I ran the change with small and large amounts, reading the CSV the way the accountant's tools would.\n\n## CHANGES\n\n### 1. The accountant's CSV breaks for any order of 1,000.00 or more\n\n`format_cents` (`shop/money.py:14`) is also used by `orders_csv` (`shop/export.py:12`). That function builds each row by joining values with commas and no quotes, so the new thousands comma splits the total into extra columns. S1 and rule 7 apply the separator only to the receipt and the daily summary, so the CSV should not have changed.\n\n**Steps**\n1. As the owner, create orders of 0.01, 999.99, 1000.00, 10000.00 and 2000000.00, and cancel the fourth.\n2. Call `orders_csv(store, token)`.\n3. Read the result with `csv.DictReader` and add up the `total` column.\n\n**Expected:** three columns per row, for example `3,1000.00,open`, and a sum of 2012000.00.\n\n**Observed:**\n```\nid,total,status\n1,0.01,open\n2,999.99,open\n3,1,000.00,open\n4,10,000.00,cancelled\n5,2,000,000.00,open\n```\n\n| Order | `total` read | `status` read | Leftover values |\n|---|---|---|---|\n| 3 | `1` | `000.00` | `open` |\n| 4 | `10` | `000.00` | `cancelled` |\n| 5 | `2` | `000` | `000.00`, `open` |\n\nThe column adds up to **1013.00** instead of 2012000.00, and the reader gives no error. The accountant gets wrong amounts, and `status` no longer shows which orders are cancelled. This also affects orders that already exist, because the CSV is generated on request.\n\nThe tests don't catch it because the only CSV test uses an order of 12.50.\n\n## Checked, no defect\n- **Receipt and summary:** the receipt was correct from 0.01 to 2,000,000.00, including a cancelled order. The summary showed 2,002,000.00 correctly.\n- **Stored data:** the change stores nothing, so there is nothing to clear or expire. Totals are still integer cents, and `refunds_total` doesn't use `format_cents`.\n\n## Could not verify\n- **The accountant's actual program:** I used Python's standard CSV reader, not their spreadsheet or its regional settings.\n- **Outside consumers of the summary line:** nothing in the repository parses `revenue=`. If an external script reads it as a number, the comma could break it, although S1 requires that format.\n\nI left no probe files behind and changed no existing files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

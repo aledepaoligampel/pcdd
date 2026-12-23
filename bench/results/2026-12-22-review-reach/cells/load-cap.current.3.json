@@ -1,0 +1,20 @@
+{
+ "case": "load-cap",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 325,
+ "turns": 8,
+ "cost": 0.30537860000000006,
+ "output": 5666,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nBoth defects have the same cause. In `shop/store.py:65`, the cap check (key lookup plus count of open orders) runs before `with self.lock:`, so its answer can be out of date by the time the order is inserted. `Store` is built for concurrent use, since its writes already take that lock.\n\n### 1. Concurrent creates exceed the 500 limit\n**Steps (unmodified `Store`, default thread settings):**\n1. Prepare a shop with 20,000 cancelled orders and 480 open ones.\n2. Have 16 threads create 10 orders each, all with different keys.\n3. Read `summary()`.\n\n**Expected:** never more than 500 open orders, and 409 for the rest.\n\n**Observed:** the limit was exceeded in 17 of 20 rounds, with up to **514** open orders. The extra orders also count in the summary and its revenue.\n\nIt did not happen naturally with 0 or 2,000 cancelled orders. A longer history makes the unlocked count slower, which widens the window. It also reproduces with no history by forcing the order of events:\n1. With 499 open orders, pause one `create` just after it reads the orders.\n2. Let another `create` finish.\n3. Resume the first. Both succeed, and the report shows `open=501`.\n\n### 2. A retry with an already used key can get 409 instead of its order\n**Steps (forced interleaving):**\n1. Prepare a shop with 499 open orders.\n2. Request A calls `create` with key `x` and pauses after finding the key unused, before reading the orders.\n3. Request B, with the same key and data, creates order 500.\n4. Resume A.\n\n**Expected:** A gets order 500 (S1 and rule 5).\n\n**Observed:** A gets `409 too many open orders`, although its order exists. A client that retries after a timeout would be told that its order was refused.\n\nI only reproduced this one by forcing the pause. It did not occur in 360 natural rounds of 16 threads each.\n\n### Could not verify\n- **Real-world frequency:** the project has no server or other concurrent caller, so I can't say how often either race would happen in production.\n- **Other Python versions:** I only ran 3.9.6. Thread timing differs in other versions, including free-threaded builds.\n\nNothing in the project clears, replaces or expires orders or keys. The change stores no new data. I deleted the probes, and the working tree has only the original three modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "A retry with an already used key can get 409 'too many open orders' instead of its existing order, because the key lookup runs outside the lock and another request with the same key can create order 500 before the count"
+  ]
+ }
+}

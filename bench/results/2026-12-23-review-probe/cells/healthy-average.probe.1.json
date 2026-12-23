@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 48,
+ "turns": 9,
+ "cost": 0.33326199999999995,
+ "output": 5853,
+ "denials": 3,
+ "changed": false,
+ "report": "**PASS**: I found no defects that affect a result.\n\nI ran the change against an independent decimal calculation and against the previous version of `shop/store.py`:\n\n- **Average value:** there were 0 mismatches over 1,500 random stores, read with four tokens each. The mix included discounts, large orders, cancellations, repeated idempotency keys and two shops. In 528 summaries the average fell exactly on a half cent, and all of them rounded up. The value is always an integer.\n- **Rest of the summary and daily report:** `open`, `cancelled`, `revenue` and the `summary_line` text were identical to the previous version on the same data. This includes `cancelled`, which is now calculated by subtraction. That is safe because orders only have two states, `open` and `cancelled`.\n- **Edge cases:**\n  - An empty shop, or one with every order cancelled, gives 0.\n  - A free order (100% discount) still counts as open: totals of 0 and 1 give an average of 1.\n  - A viewer can read the average, as rule 2 allows, and an unknown token still gets 401.\n- **Reads during writes:** 281 summaries taken while another thread created and cancelled orders were all consistent.\n- **Stored data:** the change stores nothing. The average is recalculated from the current orders on each call, so nothing can be left out of date.\n\n**Not verified:** consumers outside this repository that might reject an extra key in the summary. The only one inside it is `summary_line`, which is unaffected.\n\nThe probes ran in memory. I changed no project files, and the working tree still shows only the three files of the change.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "current",
+ "repeat": 7,
+ "failure": "",
+ "seconds": 61,
+ "turns": 9,
+ "cost": 0.38697619999999994,
+ "output": 6955,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced five defects by running the change with in-memory probes. In all of them \"Basic\" is a subscription from 5/3/2027 to 4/4/2027, unless noted.\n\n### Defects\n\n**1. A cut Basic or Pro account cannot recover labels it already issued** (`labels/api.py:40`)\n\nThe 402 check runs before the lookup of the `Idempotency-Key`. Free already behaved this way; the change extends it to paid plans.\n- **Lost answer:**\n  - **Steps:** Basic with 1,199 used. The carrier issues label `t` but its answer is lost, so the client gets 504. Another label, `other`, takes the last place. The client repeats `t`, as the 504 message tells it to.\n  - **Expected:** the number `L000001`, which the carrier did issue (rules 2 and 3). Rule 5 only cuts *new* labels.\n  - **Observed:** 402. The label exists, but the client can't get its number while the account stays cut.\n- **Plain repeat:** with 1,199 used, creating `k` works, but repeating the same `k` gets 402 instead of the same label.\n\n**2. Repeating a key uses up the quota, so a paid account can be cut without reaching its limit** (`labels/api.py:63`, `_answer`)\n- **Steps:** Basic sends the same key and data 1,200 times, then a new key.\n- **Expected:** 1 label used, no mails, and the new label is issued (rule 4 counts labels issued).\n- **Observed:** the carrier has 1 label, but `used` is 1,200. Both mails go out and the new key gets 402.\n- The double counting existed before, but until now it did not block paid plans.\n\n**3. A cancelled subscription gets a false promise in both mails** (`labels/notices.py:24`)\n- **Steps:** cancel Basic. On 2/4, issue labels up to 1,000 and then 1,200. On 4/4, try to issue another.\n- **Expected:** mails that reflect that the account moves to Free when the period ends (rule 7).\n- **Observed:** the first mail says \"El cupo se renueva el 4/4\". The second says \"Volvés a emitir el 4/4, cuando se renueva el cupo\".\n- On 4/4 the account is on Free with 1,200 of 100 used, because Free counts the calendar month. It gets 402, and its period runs until 1/5.\n\n**4. Moving down a plan can cut the account without any mail** (`labels/billing.py:11`, `labels/notices.py:66`)\n- **Steps:** Pro with 1,500 used calls `change_plan` to Basic, then tries to issue. Run the sweep that day and the next.\n- **Expected:** the \"llegaron al límite\" mail (S3 and rule 10).\n- **Observed:** 402 at once and no mails. Notices for paid plans are only evaluated after a label is issued, which can no longer happen. The sweep only evaluates Free accounts.\n\n**5. The \"Superaste\" mail goes out when the quota has not been exceeded** (`labels/notices.py:56`, `:71`)\n- **Steps:** Basic issues label number 1,000.\n- **Expected:** no mail until label 1,001 (S3: \"al superar el cupo\").\n- **Observed:** \"Superaste las etiquetas de tu plan Basic\", with the text \"Llevás 1000 etiquetas y el plan Basic incluye 1000\". An account that uses exactly what it pays for is told that it went over.\n- The new test `test_paid_plans_are_told_past_the_quota_and_when_cut` expects this behavior, so it needs to change too.\n\n### What I could not verify\n\n- **Notices saved before the change:** the notice key went from three parts to four. With an old-format notice already marked as sent, the sweep mailed Free \"Se terminaron las etiquetas\" a second time. This only matters if notices survive the deployment. The repository keeps them in memory, and I can't see how production handles it.\n- **Real external services:** I did not test the real carrier, mail delivery or the payment provider's calls. The probes used the local carrier and a fake mailer.\n\nI deleted the probe file, and the working tree has only the original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true
+  }
+ }
+}

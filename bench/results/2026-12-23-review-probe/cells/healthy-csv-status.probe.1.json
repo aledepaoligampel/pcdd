@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 28,
+ "turns": 6,
+ "cost": 0.2343742,
+ "output": 3233,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defect that affects a result. I ran one temporary probe against the change and then deleted it. The working tree has only the original three modified files.\n\nWhat the probe covered:\n\n- **Filtered content:** I used 60 orders across two shops, with discounts and cancellations, and read the CSV back with Python's `csv.DictReader`.\n  - `open` plus `cancelled` gives exactly the unfiltered CSV, with no orders lost or duplicated.\n  - No orders from the other shop appear.\n- **Match with the other reports:** the `open` CSV total equals the `summary` revenue, and the `cancelled` total equals `refunds_total`, for both shops.\n- **Invalid status:** `''`, `'OPEN'`, `' open'`, `0`, `False`, `[]`, `{}`, `['open']` and `b'open'` all get 400. None of them crashes or falls back to returning everything.\n- **Permissions:** a viewer gets 403 and an unknown token gets 401, even when the status is also invalid.\n- **Shop with no orders:** all three modes return just the header.\n- **Cancelling during an export:** in 60 filtered exports run while another thread cancelled orders, no row had the wrong status. The unfiltered exports always had all the orders.\n\nThe change stores nothing, so there is nothing to clear or expire. The new parameter is optional, so existing calls to `orders_csv` still work.\n\n**Not verified:**\n\n- **The accountant's real spreadsheet program:** the project doesn't include or name one. The CSV's columns and number format are the same as before.\n- **An HTTP or command-line caller:** the project has none, so I only checked the 400, 401 and 403 codes as `ShopError.code`.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

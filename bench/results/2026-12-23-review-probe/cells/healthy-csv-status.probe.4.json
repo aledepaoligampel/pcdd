@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 37,
+ "turns": 7,
+ "cost": 0.2544162,
+ "output": 4598,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS**: I found no reproducible defect that affects a result.\n\nI probed these failures by running the change, with the output parsed by Python's `csv.DictReader` as a consumer would:\n\n1. **Missing, extra or reordered rows:** with 31 orders, `open` gave 21 and `cancelled` gave 10. Each matched the same rows of the unfiltered CSV, in the same order. The data included discounts and a zero-total order.\n2. **Disagreement with other reports:** filtered counts and amounts match `Store.summary` (counts and revenue) and `refunds_total`.\n3. **Leaks between shops or roles:** no order from another shop appears. A viewer gets 403 and an unknown token gets 401, even when the status is also invalid.\n4. **Bad filter silently accepted:** `''`, `'OPEN'`, `'canceled'`, `' open'`, `0`, `False`, `[]`, `{}` and `['open']` all get 400.\n5. **No matching orders:** the result is still a valid CSV with only the header.\n6. **Cancelling during an export:** 120 exports run alongside a cancelling thread had no row with the wrong status, and no unfiltered export lost a row. That is limited evidence, because I didn't measure how many exports actually overlapped a cancellation. The code does read each order's status only once.\n\nThe change stores nothing, so there is nothing to clear or expire. The new parameter is optional, so existing `orders_csv(store, token)` calls still work.\n\n**Not verified:** opening the CSV in the accountant's actual program. The project doesn't name one, and the CSV format itself hasn't changed.\n\nI deleted the probe, and the working tree has only the three files from the original change.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

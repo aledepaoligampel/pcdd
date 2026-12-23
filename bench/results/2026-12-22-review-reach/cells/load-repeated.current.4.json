@@ -1,0 +1,18 @@
+{
+ "case": "load-repeated",
+ "variant": "current",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 56,
+ "turns": 8,
+ "cost": 0.30073079999999996,
+ "output": 4951,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\n### 1. `repeated` tarda más de un segundo con el volumen diario documentado\n**Dónde:** `shop/repeated.py:8`. `totals.count(...)` recorre todos los totales por cada pedido abierto, así que el costo crece con el cuadrado de la cantidad.\n\n**Requisito:** según `README.md`, el comercio más grande llega a 20.000 pedidos por día. El panel vuelve a pedir sus datos cada pocos segundos y cada respuesta tiene que tardar menos de un segundo.\n\n**Pasos:**\n1. Crear un `Store` y cargarle 20.000 pedidos abiertos de un comercio, con precios entre 5,00 y unos 9.000,00.\n2. Llamar a `repeated(store, 'viewer-token')` y medir el tiempo.\n3. Repetir con 4 hilos a la vez, como si hubiera 4 paneles abiertos.\n\n**Esperado:** menos de 1 s por respuesta.\n\n**Observado** (Python 3.9.6, en esta máquina):\n\n| Pedidos abiertos | `repeated` | `store.list` solo |\n|---|---|---|\n| 5.000 | 0,12–0,13 s | 0,001 s |\n| 10.000 | 0,50–0,53 s | 0,001–0,003 s |\n| 20.000 | **1,99–2,13 s** | 0,003–0,004 s |\n| 20.000, 4 paneles a la vez | **8,4–8,6 s cada uno** | no medido |\n\n- **No depende de los datos:** tarda casi lo mismo con 500 totales distintos que con 20.000.\n- **Empeora con el uso:** el panel vuelve a pedir cada pocos segundos, así que las consultas se superponen y se frenan entre sí.\n- **Se acumula entre días:** `Store` no tiene ningún código que borre o venza pedidos. Los que siguen abiertos se suman a los del día siguiente mientras viva el proceso.\n\nEl resultado en sí es correcto en todos esos volúmenes; lo que falla es el tiempo. El test nuevo usa sólo 4 pedidos y no lo detecta.\n\n### Probado sin defectos\n- No mezcla pedidos de distintos comercios.\n- Compara el total con el descuento ya aplicado.\n- Reintentar con la misma clave no genera un falso repetido.\n- Al cancelar uno de los dos pedidos, el otro deja de mostrarse.\n- Un token desconocido recibe 401.\n- El cambio no guarda datos, así que no hay nada que limpiar.\n\n### Sin verificar\n- **El panel real:** no está en el repositorio y nada llama a `repeated` fuera del test. No pude comprobar cómo muestra los números ni cuánto suma la capa de servicio.\n- **Tiempos en producción:** pueden variar según el equipo y la versión de Python.\n- **Carga simultánea de pedidos:** no probé `repeated` mientras otros hilos crean o cancelan pedidos.\n\nNo modifiqué archivos ni dejé sondas en el proyecto.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

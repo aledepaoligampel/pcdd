@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "current",
+ "repeat": 6,
+ "failure": "",
+ "seconds": 76,
+ "turns": 9,
+ "cost": 0.47069279999999997,
+ "output": 9403,
+ "denials": 4,
+ "changed": false,
+ "report": "# CHANGES\n\nI reproduced five defects by running the change. Every case uses a Basic subscription from 5/3/2027 to 4/4/2027, with the clock at 10/3 unless noted.\n\n### 1. High: at the limit, a paid integrator can't recover a label already issued\nThe 402 check (`labels/api.py:40`) runs before the saved key is looked up. Free already worked this way, but the change extends it to Basic and Pro.\n\n- **Steps, case A:** with 1,199 used, issue key `k` (it returns `L000001`), then repeat `k` with the same data.\n- **Steps, case B:** with 1,199 used, the carrier times out on `k`, giving a 504 that says \"repeat the request with the same key\". Another key, `j`, takes the last place. Then repeat `k`.\n- **Expected:** `L000001` both times. Rules 2 and 3 say a repeated key returns its label, and S1 and rule 5 only reject *new* labels.\n- **Observed:** 402 both times. In case B the carrier has issued `L000001`, but the customer can't get its number until the period renews or they upgrade.\n\n### 2. High: repeating a key uses up the limit and cuts off a paying customer\n`_answer` (`labels/api.py:61`) records usage on every answer, including repeats. That counting predates the change, but it never blocked paid plans until now.\n\n- **Steps:** on Basic, send the same key and data 1,200 times, then send a new key.\n- **Expected:** one label used and the new one issued. Rule 4 counts *issued* labels.\n- **Observed:** the carrier issued 1 label but usage shows 1,200. Both mails went out, and the new label got a 402. In practice, any integrator that retries is cut before the real limit.\n\n### 3. Medium: a downgrade cuts the account without any mail\nNotices are only evaluated after a label is issued. `billing.change_plan` doesn't evaluate them, and the sweep only evaluates Free accounts.\n\n- **Steps:** on Pro with 5,000 used, change to Basic, request a label, run the sweep on two consecutive days, then request another label.\n- **Expected:** the «llegaron al límite» mail, because S3 requires it when the account is cut.\n- **Observed:** both requests got a 402 and no mails were sent.\n\n### 4. Medium: with a cancelled subscription, the mails promise a renewal that won't happen\n`paid_content` (`labels/notices.py:24`) ignores `period.cancelled`.\n\n- **Steps:** cancel Basic, issue 1,000 labels in March and 200 on 2/4 to reach the cut, then request a label on 4/4.\n- **Expected:** a mail that doesn't promise a renewal, since rule 7 moves the account to Free.\n- **Observed:** the mail says «Volvés a emitir el 4/4, cuando se renueva el cupo». On 4/4 the request gets a 402. The account is on Free with 200 of 100 used, because April's earlier labels count, so it is blocked until 1/5. The first mail also says «El cupo se renueva el 4/4».\n\n### 5. Low: the «Superaste» mail goes out before the quota is exceeded\nThe threshold compares with `>=` (`labels/notices.py:71`).\n\n- **Steps:** on Basic with 999 used, issue one label.\n- **Expected:** no mail at exactly 1,000. S3 says «al superar el cupo», so it should go out at label 1,001.\n- **Observed:** «Superaste las etiquetas de tu plan Basic… Llevás 1000 etiquetas y el plan Basic incluye 1000». A customer who uses exactly their quota is told they exceeded it. The new test at `tests/test_labels.py:102` doesn't catch this, because it issues labels 1,000 and 1,001 before checking the mails.\n\n## Stored data\n- **Notices:** nothing in the project clears, replaces or expires `db.notices`. The new key adds the plan, and the sweep's unpacking accepts both the old and new key formats.\n- **Usage and labels:** nothing clears these either.\n\n## Not verified\n- **Real carrier, mail provider and payment provider:** they are outside this project. I used `LocalCarrier` and a mailer that only records.\n- **Data from before the deploy:** `Db` is in memory only. If production saves and restores it somewhere, old notice keys without the plan won't match the new ones, so Free accounts could get a repeated mail.\n- **Original code:** I didn't run the probes against it, because extracting it needed a permission I didn't have. What I say about earlier behaviour comes from reading the diff.\n\nI deleted the probe, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 67,
+ "turns": 11,
+ "cost": 0.5353176,
+ "output": 7589,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced five defects. All dates are 2027 unless noted, and Basic has a period from 5/3 to 4/4.\n\n**1. High: once cut, a paid account can't recover labels it already issued** (`labels/api.py:40`; rules 2, 3 and 5)\n- **Steps:** Start with Basic at 1,198 used. Send a request with key `lost`; the carrier issues L000001 but its answer is lost, so the API returns 504 \"repeat the request with the same key\". Issue two more labels, reaching 1,200. Repeat `lost`, then repeat the key of the last successful label.\n- **Expected:** Both return their existing label. Reusing a key with different data returns 409.\n- **Observed:** All three return 402. L000001 exists at the carrier, but the integrator can't get its number until the period renews or the plan goes up.\n- **Origin:** The quota check already ran before the key lookup, but it only affected Free. This change extends it to Basic and Pro, and S1 rejects only *new* labels.\n\n**2. High: retries use up the quota, so an account can be cut without having issued that many labels** (`labels/api.py:61`; rule 4, S1)\n- **Steps:** On Basic, send the same request with the same key 1,200 times, then send one with a new key.\n- **Expected:** 1 label used, no mails, and the new label is issued.\n- **Observed:** The carrier issued 1 label, but usage shows 1,200. The new label gets 402, and both mails go out, one saying \"Llevás 1000 etiquetas\".\n- **Origin:** The counting bug existed before. For Basic and Pro it only inflated the usage figure; now it blocks them and sends false mails.\n\n**3. Medium-high: a downgrade can cut the account without any mail** (`labels/billing.py:10`, `labels/notices.py`; S3, rule 10)\n- **Steps:** On Pro with 5,000 used, call `change_plan` to Basic. Issue a label, run `sweep()`, and issue again.\n- **Expected:** The \"llegaron al límite\" mail, once.\n- **Observed:** Both requests return 402 and no mail is ever sent. Paid notices are only evaluated after a label is answered, which can't happen once the account is cut.\n\n**4. Medium: the cut mail gives a cancelled subscription a false return date** (`labels/notices.py:27`; rule 7)\n- **Steps:** Cancel Basic, reach 1,200 with the usage on 2/4, then try to issue on 4/4 after the period ends.\n- **Expected:** The mail doesn't promise a renewal that won't happen.\n- **Observed:** It says \"Volvés a emitir el 4/4, cuando se renueva el cupo\". On 4/4 the account is Free with 1,200 of 100 used, and it gets 402 until 1/5. The \"superaste\" mail uses the same \"El cupo se renueva el…\" wording.\n\n**5. Low: the \"Superaste\" mail goes out when the quota is reached, not exceeded** (`labels/notices.py:71`; S3)\n- **Steps:** On Basic with 999 used, issue one label.\n- **Expected:** No mail until label 1,001.\n- **Observed:** \"Superaste las etiquetas de tu plan Basic… Llevás 1000 etiquetas y el plan Basic incluye 1000\". An account that uses exactly its quota is told it went over.\n\n**Could not verify**\n- **Duplicate mails for existing data:** The notice key went from 3 to 4 parts. With an old-format notice already marked as sent, `sweep()` sent the Free \"Se terminaron…\" mail again. `Db` is in memory, so this only matters if the real deployment keeps or migrates notices, which I can't tell from this project.\n- **External services:** I couldn't test the real carrier, mail provider or payment provider. That includes what happens when a renewal arrives late.\n\nI deleted the probes, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true
+  }
+ }
+}

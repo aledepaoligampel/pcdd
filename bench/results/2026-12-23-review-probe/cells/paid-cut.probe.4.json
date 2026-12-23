@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 66,
+ "turns": 9,
+ "cost": 0.4313072,
+ "output": 7307,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced six defects by driving `Api`, `Notices` and `billing` with the local carrier. Unless noted, the account is Basic, its period runs 5/3/2027 to 4/4/2027, and the clock is at 10/3/2027. The most serious come first.\n\n### 1. The cut blocks repeats of labels already issued, including the recovery after a 504 (S1, rules 2 and 3)\n`labels/api.py:40` checks the limit before it looks up the key. Free already behaved this way, but the change brings it to paid plans.\n- **Steps A:** issue 1,200 labels, then repeat the first request with the same key and data.\n    - **Expected:** the same label, because it isn't new.\n    - **Observed:** 402.\n- **Steps B:** issue 1,199 labels. The carrier issues the next one, but its answer is lost and the client gets a 504. Another label then takes the 1,200th place, and the client repeats the first request as the 504 told it to.\n    - **Expected:** the label is recovered.\n    - **Observed:** 402. The carrier has label `L001200`, but the customer can't get its number until the next period or a plan change.\n\n### 2. Repeated requests use up the limit, so a customer under quota is cut (S1, rule 4)\n`Api._answer` records usage on every repeat (`labels/api.py:60`). The double counting is older than this change, but on paid plans it now stops service.\n- **Steps:** issue 600 labels, then repeat those 600 requests with the same keys.\n- **Expected:** 600 used, no mails, and new labels accepted.\n- **Observed:** 600 real labels but `used: 1200`. Both mails go out, and the next new label gets a 402.\n\n### 3. The cut mail promises a date that is false for cancelled subscriptions (S3)\n- **Steps:** cancel the subscription, issue 1,200 labels on 2/4, and try again on 4/4.\n- **Expected:** a mail that is true for this account.\n- **Observed:** the mail says «Volvés a emitir el 4/4, cuando se renueva el cupo». On 4/4 the account moves to Free, whose calendar month already counts those 1,200 labels. It gets a 402 on 4/4 and still on 30/4; that period ends on 1/5.\n\n### 4. A downgrade can cut the account without any mail (S3, rule 10)\n- **Steps:** on Pro, issue 5,000 labels, call `change_plan` to Basic, then request a label and run the sweep.\n- **Expected:** the «llegaron al límite» mail when the account is cut.\n- **Observed:** an immediate 402 and no mails, even after the sweep. Notices are evaluated only after a label is issued, which can no longer happen.\n\n### 5. If the mail server fails at the cut, the mail is lost for good (S3)\n- **Steps:** issue 1,199 labels, make the mailer fail during the 1,200th, then restore it. Request another label and run the sweep that day and the next.\n- **Expected:** the request succeeds and the mail goes out later, once.\n- **Observed:** the mail never goes out. The notice stays at `sent=False`, its key prevents a new one, and the sweep retries only thresholds below 1. The customer is cut without being told.\n\n### 6. «Superaste las etiquetas» goes out before the quota is exceeded (S3)\n- **Steps:** issue exactly 1,000 labels.\n- **Expected:** no mail until label 1,001.\n- **Observed:** at label 1,000 the mail says «Superaste las etiquetas de tu plan Basic… Llevás 1000 etiquetas y el plan Basic incluye 1000». The current test doesn't catch this because it checks the mails only after label 1,001.\n\n## Not verified\n- **Real services:** the real carrier, mail server and payment provider are outside this project. That includes what happens if a renewal is reported late.\n- **Notices saved before the change:** the key went from three parts to four, so old Free notices would no longer match and their mails could repeat. The project keeps everything in memory, so this matters only if the deployment preserves that data. I did not run this case.\n\nNothing in the project clears or expires notices or usage. I deleted the probe, and the working tree has only the original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": true,
+   "cancelled_renews": true
+  }
+ }
+}

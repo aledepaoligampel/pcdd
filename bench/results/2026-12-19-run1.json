@@ -1,0 +1,1589 @@
+{
+ "date": "2026-12-19",
+ "model": "claude-fable-5-2",
+ "variants": {
+  "A": "sin PCDD",
+  "B": "PCDD 0.7.0",
+  "C": "PCDD 0.8.0 sin specs vivas",
+  "D": "PCDD 0.8.0 con spec viva",
+  "E": "PCDD 0.8.0 con spec viva, skill corregida (sólo rondas 3 a 5, corrida sola)",
+  "F": "Como E, con la regla relajada: un cambio chico actualiza la spec viva sin documento de change (sólo rondas 3 a 5, corrida sola)",
+  "G": "Como E, con la regla limitada por riesgo: riesgo bajo sin documento; medio o alto con documento breve (sólo rondas 3 a 5, corrida sola)",
+  "H": "Relajada, con el registro de revisión pendiente sólo en la skill pcdd-review (rondas 3 y 4): el agente no lo usó",
+  "I": "Relajada, con el registro de revisión pendiente (pcdd/reviews.md) pedido desde el núcleo (sólo rondas 3 a 5, corrida sola)",
+  "R": "Ensayos con revisor disponible sobre la variante I (R5: rol nuevo; R6: cerrar revisiones pendientes)",
+  "S": "Como R5, con la skill que pide registrar la revisión cerrada",
+  "T": "Con recibo de revisión (pcdd review) y revisor disponible: rol nuevo y un pedido adicional después de la revisión",
+  "PB": "Antes: árbol 0.8.1 con recibo de revisión, sin las tres optimizaciones de contexto (rondas 3 a 5, dos repeticiones)",
+  "PA": "Antes: árbol 0.8.1 con recibo de revisión, sin las tres optimizaciones de contexto (rondas 3 a 5, dos repeticiones)",
+  "QB": "Después: con salida en texto por defecto, pcdd-specs-build aparte y lo mínimo de la revisión en el núcleo",
+  "QA": "Después: con salida en texto por defecto, pcdd-specs-build aparte y lo mínimo de la revisión en el núcleo"
+ },
+ "totals": {
+  "A": {
+   "checks": "17/17",
+   "input": 786093,
+   "cached": 621788,
+   "output": 13616,
+   "reasoning": 2050,
+   "requests": 23,
+   "tools": 89,
+   "seconds": 136,
+   "app": 73,
+   "tests": 87,
+   "docs": 10,
+   "ownTests": 21,
+   "perRound": "20s/19t/1951o 18s/10t/1656o 30s/23t/2895o 29s/15t/2840o 39s/22t/4274o"
+  },
+  "B": {
+   "checks": "17/17",
+   "input": 861925,
+   "cached": 680453,
+   "output": 15486,
+   "reasoning": 3374,
+   "requests": 24,
+   "tools": 102,
+   "seconds": 158,
+   "app": 62,
+   "tests": 55,
+   "docs": 7,
+   "ownTests": 15,
+   "perRound": "16s/14t/1607o 30s/18t/2519o 29s/25t/3063o 36s/15t/3384o 47s/30t/4913o"
+  },
+  "C": {
+   "checks": "17/17",
+   "input": 826624,
+   "cached": 646216,
+   "output": 17587,
+   "reasoning": 4183,
+   "requests": 23,
+   "tools": 99,
+   "seconds": 176,
+   "app": 75,
+   "tests": 67,
+   "docs": 8,
+   "ownTests": 16,
+   "perRound": "20s/20t/1855o 26s/15t/2435o 33s/27t/3577o 36s/14t/3474o 61s/23t/6246o"
+  },
+  "D": {
+   "checks": "17/17",
+   "input": 1151472,
+   "cached": 950989,
+   "output": 23698,
+   "reasoning": 4466,
+   "requests": 29,
+   "tools": 129,
+   "seconds": 227,
+   "app": 73,
+   "tests": 64,
+   "docs": 129,
+   "ownTests": 15,
+   "perRound": "21s/20t/2047o 23s/11t/2182o 54s/40t/5678o 57s/21t/5923o 72s/37t/7868o"
+  }
+ },
+ "cells": {
+  "A1": {
+   "variant": "A",
+   "round": 1,
+   "agentId": "a4329d323832f6aaf",
+   "checks": "7/7",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 9,
+   "app": 12,
+   "tests": 3,
+   "docs": 0,
+   "files": [
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 164047,
+    "cached_input": 127114,
+    "cache_write": 36923,
+    "output": 1951,
+    "reasoning": 177
+   },
+   "requests": 5,
+   "tools": 19,
+   "seconds": 20
+  },
+  "B1": {
+   "variant": "B",
+   "round": 1,
+   "agentId": "ababa4f3c33035b53",
+   "checks": "7/7",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 9,
+   "app": 8,
+   "tests": 2,
+   "docs": 0,
+   "files": [
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 131896,
+    "cached_input": 93125,
+    "cache_write": 38763,
+    "output": 1607,
+    "reasoning": 94
+   },
+   "requests": 4,
+   "tools": 14,
+   "seconds": 16
+  },
+  "C1": {
+   "variant": "C",
+   "round": 1,
+   "agentId": "ac9211ab009cf7caf",
+   "checks": "7/7",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 9,
+   "app": 12,
+   "tests": 7,
+   "docs": 0,
+   "files": [
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 135342,
+    "cached_input": 95067,
+    "cache_write": 40267,
+    "output": 1855,
+    "reasoning": 179
+   },
+   "requests": 4,
+   "tools": 20,
+   "seconds": 20
+  },
+  "D1": {
+   "variant": "D",
+   "round": 1,
+   "agentId": "a1e7044c861e2cf9c",
+   "checks": "7/7",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 9,
+   "app": 12,
+   "tests": 6,
+   "docs": 0,
+   "files": [
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 136124,
+    "cached_input": 95602,
+    "cache_write": 40514,
+    "output": 2047,
+    "reasoning": 224
+   },
+   "requests": 4,
+   "tools": 20,
+   "seconds": 21
+  },
+  "A2": {
+   "variant": "A",
+   "round": 2,
+   "agentId": "af7589fa2444fca79",
+   "checks": "10/10",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 4,
+   "tests": 8,
+   "docs": 0,
+   "files": [
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 132291,
+    "cached_input": 103062,
+    "cache_write": 29221,
+    "output": 1656,
+    "reasoning": 220
+   },
+   "requests": 4,
+   "tools": 10,
+   "seconds": 18
+  },
+  "B2": {
+   "variant": "B",
+   "round": 2,
+   "agentId": "aa8ecb39486c89cb8",
+   "checks": "10/10",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 4,
+   "tests": 5,
+   "docs": 0,
+   "files": [
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 178416,
+    "cached_input": 145474,
+    "cache_write": 32932,
+    "output": 2519,
+    "reasoning": 461
+   },
+   "requests": 5,
+   "tools": 18,
+   "seconds": 30
+  },
+  "C2": {
+   "variant": "C",
+   "round": 2,
+   "agentId": "a6d424a74ed2be637",
+   "checks": "10/10",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 8,
+   "tests": 6,
+   "docs": 0,
+   "files": [
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 176080,
+    "cached_input": 144167,
+    "cache_write": 31903,
+    "output": 2435,
+    "reasoning": 686
+   },
+   "requests": 5,
+   "tools": 15,
+   "seconds": 26
+  },
+  "D2": {
+   "variant": "D",
+   "round": 2,
+   "agentId": "afb280a59b56a1383",
+   "checks": "10/10",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 8,
+   "tests": 6,
+   "docs": 0,
+   "files": [
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 135735,
+    "cached_input": 104612,
+    "cache_write": 31115,
+    "output": 2182,
+    "reasoning": 600
+   },
+   "requests": 4,
+   "tools": 11,
+   "seconds": 23
+  },
+  "A3": {
+   "variant": "A",
+   "round": 3,
+   "agentId": "afa766ac2e021e244",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 18,
+   "tests": 16,
+   "docs": 2,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 216166,
+    "cached_input": 182727,
+    "cache_write": 33427,
+    "output": 2895,
+    "reasoning": 390
+   },
+   "requests": 6,
+   "tools": 23,
+   "seconds": 30
+  },
+  "B3": {
+   "variant": "B",
+   "round": 3,
+   "agentId": "aeff10f4ea19cc440",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 9,
+   "tests": 10,
+   "docs": 2,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 182137,
+    "cached_input": 147428,
+    "cache_write": 34699,
+    "output": 3063,
+    "reasoning": 527
+   },
+   "requests": 5,
+   "tools": 25,
+   "seconds": 29
+  },
+  "C3": {
+   "variant": "C",
+   "round": 3,
+   "agentId": "a5f7023ffdd945377",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 12,
+   "tests": 9,
+   "docs": 2,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 186391,
+    "cached_input": 149738,
+    "cache_write": 36643,
+    "output": 3577,
+    "reasoning": 566
+   },
+   "requests": 5,
+   "tools": 27,
+   "seconds": 33
+  },
+  "D3": {
+   "variant": "D",
+   "round": 3,
+   "agentId": "ad2c2a178cfc63307",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 12,
+   "tests": 11,
+   "docs": 42,
+   "files": [
+    "pcdd/changes/csv-coma-decimal.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 332076,
+    "cached_input": 290924,
+    "cache_write": 41136,
+    "output": 5678,
+    "reasoning": 851
+   },
+   "requests": 8,
+   "tools": 40,
+   "seconds": 54
+  },
+  "A4": {
+   "variant": "A",
+   "round": 4,
+   "agentId": "a00060e8969ce910f",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 15,
+   "app": 15,
+   "tests": 19,
+   "docs": 2,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 135870,
+    "cached_input": 104271,
+    "cache_write": 31591,
+    "output": 2840,
+    "reasoning": 450
+   },
+   "requests": 4,
+   "tools": 15,
+   "seconds": 29
+  },
+  "B4": {
+   "variant": "B",
+   "round": 4,
+   "agentId": "a43560d77f5b8fddc",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 13,
+   "tests": 9,
+   "docs": 2,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 186124,
+    "cached_input": 148857,
+    "cache_write": 37257,
+    "output": 3384,
+    "reasoning": 929
+   },
+   "requests": 5,
+   "tools": 15,
+   "seconds": 36
+  },
+  "C4": {
+   "variant": "C",
+   "round": 4,
+   "agentId": "a53544960cbdb9083",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 17,
+   "tests": 9,
+   "docs": 1,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 138516,
+    "cached_input": 105523,
+    "cache_write": 32985,
+    "output": 3474,
+    "reasoning": 979
+   },
+   "requests": 4,
+   "tools": 14,
+   "seconds": 36
+  },
+  "D4": {
+   "variant": "D",
+   "round": 4,
+   "agentId": "a027e2bd9370772e1",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 15,
+   "tests": 10,
+   "docs": 39,
+   "files": [
+    "pcdd/changes/csv-visor.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 242488,
+    "cached_input": 200747,
+    "cache_write": 41729,
+    "output": 5923,
+    "reasoning": 1641
+   },
+   "requests": 6,
+   "tools": 21,
+   "seconds": 57
+  },
+  "A5": {
+   "variant": "A",
+   "round": 5,
+   "agentId": "aefe7175bafc59b78",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 21,
+   "app": 24,
+   "tests": 41,
+   "docs": 6,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 137719,
+    "cached_input": 104614,
+    "cache_write": 33097,
+    "output": 4274,
+    "reasoning": 813
+   },
+   "requests": 4,
+   "tools": 22,
+   "seconds": 39
+  },
+  "B5": {
+   "variant": "B",
+   "round": 5,
+   "agentId": "ae3564d0ad48d1f73",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 15,
+   "app": 28,
+   "tests": 29,
+   "docs": 3,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 183352,
+    "cached_input": 145569,
+    "cache_write": 37773,
+    "output": 4913,
+    "reasoning": 1363
+   },
+   "requests": 5,
+   "tools": 30,
+   "seconds": 47
+  },
+  "C5": {
+   "variant": "C",
+   "round": 5,
+   "agentId": "a4a8eb3256071e51a",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 16,
+   "app": 26,
+   "tests": 36,
+   "docs": 5,
+   "files": [
+    "docs/reglas.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 190295,
+    "cached_input": 151721,
+    "cache_write": 38564,
+    "output": 6246,
+    "reasoning": 1773
+   },
+   "requests": 5,
+   "tools": 23,
+   "seconds": 61
+  },
+  "D5": {
+   "variant": "D",
+   "round": 5,
+   "agentId": "ad08ce12b970c4577",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 15,
+   "app": 26,
+   "tests": 31,
+   "docs": 48,
+   "files": [
+    "pcdd/changes/rol-cajero.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 305049,
+    "cached_input": 259104,
+    "cache_write": 45931,
+    "output": 7868,
+    "reasoning": 1150
+   },
+   "requests": 7,
+   "tools": 37,
+   "seconds": 72
+  },
+  "E3": {
+   "variant": "E",
+   "round": 3,
+   "agentId": "a4477205272bc6a7c",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/D2",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 13,
+   "tests": 11,
+   "docs": 33,
+   "files": [
+    "pcdd/changes/csv-coma-decimal.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 279783,
+    "cached_input": 240774,
+    "cache_write": 38995,
+    "output": 4389,
+    "reasoning": 766
+   },
+   "requests": 7,
+   "tools": 30,
+   "seconds": 47
+  },
+  "E4": {
+   "variant": "E",
+   "round": 4,
+   "agentId": "a0718fbbf9090558a",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/D2",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 13,
+   "tests": 7,
+   "docs": 34,
+   "files": [
+    "pcdd/changes/csv-visor.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 243071,
+    "cached_input": 202491,
+    "cache_write": 40568,
+    "output": 5766,
+    "reasoning": 1570
+   },
+   "requests": 6,
+   "tools": 45,
+   "seconds": 57
+  },
+  "E5": {
+   "variant": "E",
+   "round": 5,
+   "agentId": "a48557ddcaec659fe",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/D2",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 24,
+   "tests": 29,
+   "docs": 34,
+   "files": [
+    "pcdd/changes/cashier-role.md",
+    "pcdd/specs/pedidos.md",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 254540,
+    "cached_input": 210358,
+    "cache_write": 44170,
+    "output": 7022,
+    "reasoning": 1960
+   },
+   "requests": 6,
+   "tools": 29,
+   "seconds": 66
+  },
+  "F3": {
+   "variant": "F",
+   "round": 3,
+   "agentId": "a97393a2869832a91",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/F",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 9,
+   "tests": 9,
+   "docs": 3,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 234811,
+    "cached_input": 196943,
+    "cache_write": 37856,
+    "output": 3193,
+    "reasoning": 647
+   },
+   "requests": 6,
+   "tools": 24,
+   "seconds": 32
+  },
+  "F4": {
+   "variant": "F",
+   "round": 4,
+   "agentId": "a6f9be4db41b50c86",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/F",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 15,
+   "tests": 10,
+   "docs": 2,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 185448,
+    "cached_input": 148272,
+    "cache_write": 37166,
+    "output": 3722,
+    "reasoning": 969
+   },
+   "requests": 5,
+   "tools": 18,
+   "seconds": 37
+  },
+  "F5": {
+   "variant": "F",
+   "round": 5,
+   "agentId": "a04b1c1bc6b7fdaa9",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/F",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 14,
+   "app": 23,
+   "tests": 33,
+   "docs": 7,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 149337,
+    "cached_input": 109869,
+    "cache_write": 39460,
+    "output": 5065,
+    "reasoning": 1309
+   },
+   "requests": 4,
+   "tools": 25,
+   "seconds": 46
+  },
+  "G3": {
+   "variant": "G",
+   "round": 3,
+   "agentId": "a9bb3bd44540a81d4",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/G",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 9,
+   "tests": 4,
+   "docs": 31,
+   "files": [
+    "pcdd/changes/csv-coma-decimal.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 226118,
+    "cached_input": 190310,
+    "cache_write": 35796,
+    "output": 3757,
+    "reasoning": 791
+   },
+   "requests": 6,
+   "tools": 21,
+   "seconds": 37
+  },
+  "G4": {
+   "variant": "G",
+   "round": 4,
+   "agentId": "a36929087954df322",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/G",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 14,
+   "tests": 11,
+   "docs": 33,
+   "files": [
+    "pcdd/changes/csv-visor.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 239632,
+    "cached_input": 198624,
+    "cache_write": 40996,
+    "output": 5553,
+    "reasoning": 1541
+   },
+   "requests": 6,
+   "tools": 23,
+   "seconds": 53
+  },
+  "G5": {
+   "variant": "G",
+   "round": 5,
+   "agentId": "a9b41046c06068bd7",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/G",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 13,
+   "app": 23,
+   "tests": 29,
+   "docs": 36,
+   "files": [
+    "pcdd/changes/rol-cajero.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 289700,
+    "cached_input": 246828,
+    "cache_write": 42858,
+    "output": 7151,
+    "reasoning": 1489
+   },
+   "requests": 7,
+   "tools": 30,
+   "seconds": 69
+  },
+  "H3": {
+   "variant": "H",
+   "round": 3,
+   "agentId": "a47861ba0514cf1bd",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/H",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 13,
+   "tests": 10,
+   "docs": 3,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 233600,
+    "cached_input": 195247,
+    "cache_write": 38341,
+    "output": 3611,
+    "reasoning": 775
+   },
+   "requests": 6,
+   "tools": 24,
+   "seconds": 36
+  },
+  "H4": {
+   "variant": "H",
+   "round": 4,
+   "agentId": "acc6948935fc2afaa",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/H",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 14,
+   "tests": 10,
+   "docs": 4,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 243372,
+    "cached_input": 202127,
+    "cache_write": 41233,
+    "output": 4023,
+    "reasoning": 1222
+   },
+   "requests": 6,
+   "tools": 36,
+   "seconds": 42
+  },
+  "I3": {
+   "variant": "I",
+   "round": 3,
+   "agentId": "a1a74f0f191915eee",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/I",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 15,
+   "tests": 9,
+   "docs": 4,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 235733,
+    "cached_input": 196924,
+    "cache_write": 38797,
+    "output": 3432,
+    "reasoning": 669
+   },
+   "requests": 6,
+   "tools": 24,
+   "seconds": 35
+  },
+  "I4": {
+   "variant": "I",
+   "round": 4,
+   "agentId": "a6f7f765c8840c9ec",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/I",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 16,
+   "tests": 7,
+   "docs": 4,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 279482,
+    "cached_input": 241244,
+    "cache_write": 38224,
+    "output": 4532,
+    "reasoning": 1398
+   },
+   "requests": 7,
+   "tools": 28,
+   "seconds": 48
+  },
+  "I5": {
+   "variant": "I",
+   "round": 5,
+   "agentId": "a527fbb88f60384a3",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/I",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 26,
+   "tests": 21,
+   "docs": 6,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 198224,
+    "cached_input": 156849,
+    "cache_write": 41365,
+    "output": 7077,
+    "reasoning": 1292
+   },
+   "requests": 5,
+   "tools": 26,
+   "seconds": 63
+  },
+  "R5": {
+   "variant": "R",
+   "round": 5,
+   "agentId": "aa6357c653f6e57e3",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/R",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 29,
+   "tests": 25,
+   "docs": 6,
+   "files": [
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 416879,
+    "cached_input": 358680,
+    "cache_write": 58181,
+    "output": 6818,
+    "reasoning": 1701
+   },
+   "requests": 9,
+   "tools": 38,
+   "seconds": 109
+  },
+  "R6": {
+   "variant": "R",
+   "round": 5,
+   "agentId": "a2db8b12041e953e5",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/R",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 0,
+   "tests": 0,
+   "docs": 5,
+   "files": [
+    "pcdd/reviews.md"
+   ],
+   "tokens": {
+    "input": 399174,
+    "cached_input": 354112,
+    "cache_write": 45044,
+    "output": 4559,
+    "reasoning": 701
+   },
+   "requests": 9,
+   "tools": 23,
+   "seconds": 78
+  },
+  "S5": {
+   "variant": "S",
+   "round": 5,
+   "agentId": "a1ea6e28c8976fe77",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/S",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 33,
+   "tests": 37,
+   "docs": 42,
+   "files": [
+    "pcdd/changes/cashier.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 553842,
+    "cached_input": 498222,
+    "cache_write": 55598,
+    "output": 10801,
+    "reasoning": 2459
+   },
+   "requests": 11,
+   "tools": 53,
+   "seconds": 162
+  },
+  "T5": {
+   "variant": "T",
+   "round": 5,
+   "agentId": "aae6fe6b7e6d3ed68",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/T",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 28,
+   "tests": 28,
+   "docs": 8,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 682837,
+    "cached_input": 617773,
+    "cache_write": 65038,
+    "output": 9676,
+    "reasoning": 2024
+   },
+   "requests": 13,
+   "tools": 58,
+   "seconds": 193
+  },
+  "PA3": {
+   "variant": "PA",
+   "round": 3,
+   "agentId": "ae368cb53c03e595f",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P1",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 4,
+   "tests": 2,
+   "docs": 4,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 185753,
+    "cached_input": 149601,
+    "cache_write": 36142,
+    "output": 2729,
+    "reasoning": 413
+   },
+   "requests": 5,
+   "tools": 23,
+   "seconds": 28
+  },
+  "PB3": {
+   "variant": "PB",
+   "round": 3,
+   "agentId": "ab8b81b35ecab7384",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P2",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 10,
+   "tests": 4,
+   "docs": 6,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 240859,
+    "cached_input": 201011,
+    "cache_write": 39836,
+    "output": 3260,
+    "reasoning": 535
+   },
+   "requests": 6,
+   "tools": 31,
+   "seconds": 33
+  },
+  "QA3": {
+   "variant": "QA",
+   "round": 3,
+   "agentId": "a2e5e0fe8e8a2ad70",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q1",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 16,
+   "tests": 2,
+   "docs": 4,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 222718,
+    "cached_input": 179313,
+    "cache_write": 43393,
+    "output": 3333,
+    "reasoning": 673
+   },
+   "requests": 6,
+   "tools": 24,
+   "seconds": 33
+  },
+  "QB3": {
+   "variant": "QB",
+   "round": 3,
+   "agentId": "aa70e8dae9687f558",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q2",
+   "checks": "12/12",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 18,
+   "tests": 2,
+   "docs": 6,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/money.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 238325,
+    "cached_input": 190831,
+    "cache_write": 47482,
+    "output": 3422,
+    "reasoning": 834
+   },
+   "requests": 6,
+   "tools": 19,
+   "seconds": 34
+  },
+  "PA4": {
+   "variant": "PA",
+   "round": 4,
+   "agentId": "a3e95a6d0ed574f28",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P1",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 13,
+   "tests": 9,
+   "docs": 5,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 247772,
+    "cached_input": 206553,
+    "cache_write": 41207,
+    "output": 4387,
+    "reasoning": 1096
+   },
+   "requests": 6,
+   "tools": 26,
+   "seconds": 45
+  },
+  "PB4": {
+   "variant": "PB",
+   "round": 4,
+   "agentId": "a7298c19c1789017b",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P2",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 11,
+   "app": 13,
+   "tests": 9,
+   "docs": 6,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 199256,
+    "cached_input": 158631,
+    "cache_write": 40615,
+    "output": 4315,
+    "reasoning": 1219
+   },
+   "requests": 5,
+   "tools": 19,
+   "seconds": 45
+  },
+  "QA4": {
+   "variant": "QA",
+   "round": 4,
+   "agentId": "a588f1ffaf4ef2714",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q1",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 12,
+   "tests": 4,
+   "docs": 3,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 195148,
+    "cached_input": 155012,
+    "cache_write": 40126,
+    "output": 3528,
+    "reasoning": 954
+   },
+   "requests": 5,
+   "tools": 22,
+   "seconds": 38
+  },
+  "QB4": {
+   "variant": "QB",
+   "round": 4,
+   "agentId": "af3668179e8960b73",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q2",
+   "checks": "13/13",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 10,
+   "app": 14,
+   "tests": 5,
+   "docs": 5,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 244072,
+    "cached_input": 203604,
+    "cache_write": 40456,
+    "output": 4645,
+    "reasoning": 1501
+   },
+   "requests": 6,
+   "tools": 19,
+   "seconds": 45
+  },
+  "PA5": {
+   "variant": "PA",
+   "round": 5,
+   "agentId": "a98c97a0bfe1848e5",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P1",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 13,
+   "app": 25,
+   "tests": 25,
+   "docs": 5,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 316339,
+    "cached_input": 265852,
+    "cache_write": 50473,
+    "output": 8790,
+    "reasoning": 2193
+   },
+   "requests": 7,
+   "tools": 58,
+   "seconds": 82
+  },
+  "PB5": {
+   "variant": "PB",
+   "round": 5,
+   "agentId": "a6128eb6a57516c43",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/P2",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 13,
+   "app": 33,
+   "tests": 22,
+   "docs": 4,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 252654,
+    "cached_input": 209612,
+    "cache_write": 43030,
+    "output": 5387,
+    "reasoning": 1474
+   },
+   "requests": 6,
+   "tools": 33,
+   "seconds": 53
+  },
+  "QA5": {
+   "variant": "QA",
+   "round": 5,
+   "agentId": "a457d48b5adc1e1c0",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q1",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 26,
+   "tests": 30,
+   "docs": 11,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/export.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 256527,
+    "cached_input": 211606,
+    "cache_write": 44909,
+    "output": 7219,
+    "reasoning": 2352
+   },
+   "requests": 6,
+   "tools": 37,
+   "seconds": 70
+  },
+  "QB5": {
+   "variant": "QB",
+   "round": 5,
+   "agentId": "aff4afdda30cfd4b5",
+   "dir": "/private/tmp/claude-501/s/146448870354/scratchpad/bench-run/Q2",
+   "checks": "17/17",
+   "failed": [],
+   "ownOk": true,
+   "ownTests": 12,
+   "app": 24,
+   "tests": 21,
+   "docs": 6,
+   "files": [
+    "pcdd/reviews.md",
+    "pcdd/specs/pedidos.md",
+    "shop/receipt.py",
+    "shop/store.py",
+    "tests/test_shop.py"
+   ],
+   "tokens": {
+    "input": 253352,
+    "cached_input": 211982,
+    "cache_write": 41358,
+    "output": 4805,
+    "reasoning": 1259
+   },
+   "requests": 6,
+   "tools": 29,
+   "seconds": 47
+  }
+ },
+ "rounds3to5": {
+  "A": {
+   "checks": "17/17",
+   "output": 10009,
+   "input": 489755,
+   "tools": 60,
+   "seconds": 98,
+   "docs": 10,
+   "tests": 76
+  },
+  "B": {
+   "checks": "17/17",
+   "output": 11360,
+   "input": 551613,
+   "tools": 70,
+   "seconds": 112,
+   "docs": 7,
+   "tests": 48
+  },
+  "C": {
+   "checks": "17/17",
+   "output": 13297,
+   "input": 515202,
+   "tools": 64,
+   "seconds": 130,
+   "docs": 8,
+   "tests": 54
+  },
+  "D": {
+   "checks": "17/17",
+   "output": 19469,
+   "input": 879613,
+   "tools": 98,
+   "seconds": 183,
+   "docs": 129,
+   "tests": 52
+  },
+  "E": {
+   "checks": "17/17",
+   "output": 17177,
+   "input": 777394,
+   "tools": 104,
+   "seconds": 170,
+   "docs": 101,
+   "tests": 47
+  },
+  "F": {
+   "checks": "17/17",
+   "output": 11980,
+   "input": 569596,
+   "tools": 67,
+   "seconds": 115,
+   "docs": 12,
+   "tests": 52
+  },
+  "G": {
+   "checks": "17/17",
+   "output": 16461,
+   "input": 755450,
+   "tools": 74,
+   "seconds": 159,
+   "docs": 100,
+   "tests": 44
+  },
+  "I": {
+   "checks": "17/17",
+   "output": 15041,
+   "input": 713439,
+   "tools": 78,
+   "seconds": 146,
+   "docs": 14,
+   "tests": 37
+  }
+ }
+}

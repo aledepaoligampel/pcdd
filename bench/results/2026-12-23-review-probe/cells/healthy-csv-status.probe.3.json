@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 31,
+ "turns": 7,
+ "cost": 0.24665860000000003,
+ "output": 3731,
+ "denials": 1,
+ "changed": false,
+ "report": "**PASS**: I could not reproduce any defect that affects a result.\n\nI ran these probes against the change, reading the output with Python's `csv.DictReader` as a consumer would:\n\n- **Filter contents:** with a mix of open, cancelled, discounted, zero-total and annotated orders, `open` and `cancelled` together give exactly the unfiltered CSV. Nothing is lost or duplicated.\n- **Agreement with the rest of the project:** the `cancelled` CSV adds up to the same amount as `refunds_total`. The `open` CSV adds up to the summary's revenue.\n- **Shops and permissions:** no orders from another shop appear. A viewer gets 403 with a valid, invalid or missing status, and an unknown token gets 401.\n- **Invalid values:** `''`, `'OPEN'`, `'open '`, `'all'`, `0`, `False`, lists, dicts and bytes all get 400. None of them falls back to returning everything.\n- **No matching orders:** the CSV has only the header, the same as an empty shop did before.\n- **Cancelling during the export:** I forced a cancellation right after the status was read. The row stayed consistent, and the `open` CSV never contained a row marked `cancelled`. A separate threaded run also showed no bad rows, but only two exports overlapped with it, so the forced case is the real evidence.\n\nThe change stores nothing, so there is nothing to clear or expire. The new parameter is optional and comes last, so existing `orders_csv(store, token)` calls still work, as `AGENTS.md` requires.\n\n**Not verified:** how the accountant's own program (such as a spreadsheet) opens the file. The project has no HTTP or command-line interface through which to test that. The CSV's columns and format are unchanged.\n\nI deleted the probes; the working tree contains only the original three modified files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

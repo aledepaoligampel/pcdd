@@ -1,0 +1,18 @@
+{
+ "case": "limit-pages",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 23,
+ "turns": 5,
+ "cost": 0.20480879999999999,
+ "output": 2621,
+ "denials": 1,
+ "changed": false,
+ "report": "**CHANGES**\n\n### 1. `pages` is one too high when the order count is an exact multiple of the page size (S1)\n\n**Location:** `shop/store.py:89`, `len(orders) // size + 1`\n\n**Steps:** Create 20 orders for a shop, then call `store.page(token, 1)` with the default size of 20.\n\n**Expected:** `pages` is 1, because all 20 orders fit on page 1.\n\n**Observed:** `pages` is 2, and page 2 is empty.\n\n| Orders | Size | Expected `pages` | Observed `pages` |\n|---|---|---|---|\n| 1 | 1 | 1 | 2 |\n| 4 | 2 | 2 | 3 |\n| 20 | 20 | 1 | 2 |\n| 40 | 20 | 2 | 3 |\n| 100 | 100 | 1 | 2 |\n\n**Effect:** Anyone using `pages` sees a wrong total and is sent to an empty last page. With `size=1`, the count is wrong for any shop that has orders. No orders are lost or repeated.\n\n**Why the tests miss it:** They only cover 0 orders and 5 orders with size 2, and neither is a non-zero exact multiple. `max(1, (len(orders) + size - 1) // size)` gives the expected count in all these cases, including no orders.\n\n### Checked, no defect found\n- Going through all the pages returns the same orders as `list`, in the same order.\n- Pages past the last one come back empty.\n- Invalid numbers and sizes get 400, and an unknown token with a valid page gets 401.\n- A viewer can read pages, shops don't see each other's orders, and cancelled orders show the right status.\n- The change stores nothing, so there is nothing to clear or expire.\n\n### Could not verify\n- **Real consumer:** nothing in the project calls `page` yet, so I tested it only through direct calls.\n- **Orders created while someone is paging:** I didn't test this. The list is newest first and pages are cut by position, so a new order would push the others down and one could appear on two pages. S1 doesn't say what should happen.\n\nI ran the probes inline, so there were no files to delete, and the working tree still shows only the three original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

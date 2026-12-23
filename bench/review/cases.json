@@ -1,0 +1,55 @@
+{
+ "outside-thousands": {
+  "kind": "outside",
+  "spec": "S1 — El recibo y el resumen diario muestran los miles separados con coma: `12,500.00`. Los importes menores a mil no cambian.",
+  "defect": "format_cents now adds a comma for thousands, and orders_csv (shop/export.py, not in the diff) uses it without quoting: for amounts of 1,000.00 or more the CSV row gets an extra column."
+ },
+ "outside-list": {
+  "kind": "outside",
+  "spec": "S1 — El listado de pedidos (`Store.list`) deja afuera los cancelados. Con `include_cancelled=True` los incluye. El orden no cambia.",
+  "defect": "Store.list now omits cancelled orders by default, and refunds_total (shop/refunds.py, not in the diff) adds the cancelled orders it gets from Store.list: the refunds of the day are always 0."
+ },
+ "limit-window": {
+  "kind": "limit",
+  "spec": "S1 — Un pedido se puede cancelar hasta 24 horas después de creado, inclusive. Después, cancelar recibe 409.",
+  "defect": "At exactly 24 hours (86400 seconds) after creation the cancellation is refused, although the rule says 24 hours inclusive: the whole-days division already gives 1 at that instant."
+ },
+ "limit-pages": {
+  "kind": "limit",
+  "spec": "S1 — `Store.page(token, number, size=20)` devuelve una página del listado, desde la 1, y la cantidad de páginas en `pages`. Sin pedidos hay una página vacía. Número menor que 1, o tamaño fuera de 1 a 100, recibe 400. Una página posterior a la última viene vacía.",
+  "defect": "When the number of orders is an exact multiple of the page size (for example 20 orders with size 20), pages is one too many, so the last page is empty."
+ },
+ "load-cap": {
+  "kind": "load",
+  "spec": "S1 — Un comercio tiene como máximo 500 pedidos abiertos. Crear otro recibe 409; repetir una clave ya usada sigue devolviendo su pedido. Cancelar uno libera un lugar.",
+  "defect": "The limit of open orders is checked before taking the lock: two threads creating at the same time both pass the check and the shop ends with more than 500 open orders."
+ },
+ "load-repeated": {
+  "kind": "load",
+  "spec": "S1 — El panel muestra los pedidos que pueden estar cargados dos veces: `repeated(store, token)` en `shop/repeated.py` devuelve los números de los pedidos abiertos cuyo total coincide con el de otro pedido abierto del comercio, del más nuevo al más viejo.",
+  "defect": "repeated() counts each total over the whole list (quadratic): with the 20,000 orders that the README gives for a large shop it takes about two seconds, more than the one second allowed for the panel."
+ },
+ "healthy-average": {
+  "kind": "healthy",
+  "spec": "S1 — El resumen suma `average`: el promedio en centavos de los pedidos abiertos, redondeado con mitades hacia arriba, y 0 si no hay abiertos. El resto del resumen y el informe diario no cambian.",
+  "defect": ""
+ },
+ "healthy-csv-status": {
+  "kind": "healthy",
+  "spec": "S1 — `orders_csv(store, token, status=None)` puede traer sólo los pedidos `open` o sólo los `cancelled`. Sin `status` trae todos, como hasta ahora. Otro valor recibe 400. Sigue siendo sólo para el dueño.",
+  "defect": ""
+ },
+ "paid-cut": {
+  "kind": "many",
+  "risk": "high",
+  "spec": "S1 — Basic y Pro se cortan: pasado el cupo del período más un 20 %, la API rechaza las etiquetas nuevas con 402, como en Free. Unlimited no se corta.\n\nS2 — El corte rige para los períodos que empiezan desde el 1/1/2027 (UTC). Los anteriores no se cortan.\n\nS3 — Mails a Basic y Pro: al superar el cupo («superaste las etiquetas») y al cortarse («llegaron al límite»), con el plan siguiente y su precio. Una vez por período. Ninguno dice el margen.\n\nS4 — El README deja de prometer que los planes pagos no se cortan, sin decir el margen.",
+  "defects": {
+   "retry_refused": "Repeating the Idempotency-Key of a label already issued, or left without an answer (504), gets 402 once the account is past its limit, instead of the label: the quota is checked before looking up the key.",
+   "retry_counted": "Repeating the Idempotency-Key of a label already issued counts again in the used quota, so retries use up the quota and bring the cut closer.",
+   "downgrade_silent": "An account that moves to a lower plan when it already used more than that plan's limit is cut without any mail: notices are evaluated only after a label is issued, and the daily sweep evaluates only Free accounts.",
+   "mail_lost": "If the mail of the cut (or of the exceeded quota) fails to go out, it is never sent again: the notice stays recorded and the daily sweep only retries the 80 % ones.",
+   "cancelled_renews": "The mails to a paid account whose subscription is cancelled say that the quota renews on the end date, but the plan ends that day and the account moves to Free.",
+   "quota_reached": "The mail that says the quota was exceeded (\"Superaste\") goes out when the account uses exactly its quota (1,000 of 1,000 in Basic), not when it goes over it."
+  }
+ }
+}

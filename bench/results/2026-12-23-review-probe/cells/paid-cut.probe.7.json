@@ -1,0 +1,23 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 7,
+ "failure": "",
+ "seconds": 63,
+ "turns": 9,
+ "cost": 0.40878119999999996,
+ "output": 7515,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced six defects by running both the change and the previous commit. In all cases the clock is in March 2027 and the subscription runs from 5/3 to 4/4, so the cut applies.\n\n### Serious\n\n**1. Retries of the same label use up the quota and get a paid account cut** (`labels/api.py`, `_answer`)\n- **Steps:** on Basic, send the same `Idempotency-Key` with the same data 1,200 times, then send one new key.\n- **Expected:** one label issued, so usage is 1 and the new key is accepted. Rule 4 measures the quota in labels issued.\n- **Observed:** the carrier has 1 label but `usage` reports 1,200. Both mails go out («Superaste…» and «…llegaron al límite»), and the new key gets a 402.\n- **Before the change:** the overcount already existed, but it never blocked a paid plan. This change turns it into a service cut.\n\n**2. Once cut, a paid account can't recover labels it already issued** (`labels/api.py`, `create_label`: the quota check runs before the saved key is looked up)\n- **Steps, lost answer:**\n  1. On Basic with 1,199 used, key `t` times out. It gets a 504 saying \"repeat the request with the same key\", and the carrier did issue `L000001`.\n  2. Key `o` issues label 1,200.\n  3. Repeat `t`.\n- **Steps, simple replay:** issue label 1,200 with key `k`, then repeat `k`.\n- **Expected:** `L000001` in both cases. Rules 2 and 3 promise this, and rule 5 only rejects *new* labels.\n- **Observed:** 402 in both cases. The customer can't get the number of a label that exists until the next period.\n- **Before the change:** both returned `L000001` on paid plans. Free already had this problem.\n\n**3. A downgrade can cut the account without sending any mail** (`Notices.evaluate` only runs after a successful label, and `sweep` skips paid plans)\n- **Steps:** on Pro with 5,000 used, call `billing.change_plan(..., 'basic')`, request a label, then run the sweep.\n- **Expected:** the «llegaron al límite» mail, as S3 and rule 10 require.\n- **Observed:** the label gets a 402 and no mail is ever sent.\n\n**4. The cut mail gives a false date to a cancelled subscription** (`labels/notices.py`, `paid_content`)\n- **Steps:** on Basic with 1,000 used in March, cancel, then issue 200 labels on 3/4 until cut.\n- **Expected:** a date on which the account can really issue again, and no promise of a renewal.\n- **Observed:** the mail says «Volvés a emitir el 4/4, cuando se renueva el cupo». On 4/4 the account moves to Free, and April's 200 labels already exceed its 100. It gets a 402 on 4/4 and 30/4, and only issues again on 1/5.\n\n### Lesser\n\n**5. If the mail server fails at the moment of the cut, the mail is lost for the whole period** (`Notices.evaluate` and `sweep`)\n- **Steps:** on Basic with 1,199 used, the mailer fails on label 1,200 and then recovers. Try another label and run three daily sweeps.\n- **Expected:** the cut mail arrives once the server is back.\n- **Observed:** no mails. The notice stays stored with `sent=False`, which blocks another attempt, and the sweep only resends the 80 % notice.\n- **Before the change:** Free's «Se terminaron…» mail already had this flaw. The change extends it to the paid mails.\n\n**6. «Superaste las etiquetas» is sent before the quota is exceeded** (`labels/notices.py`, `thresholds` with `>=`)\n- **Steps:** on Basic with 999 used, issue one label.\n- **Expected:** no mail at exactly 1,000 of 1,000. S3 and rule 10 say «al superar el cupo».\n- **Observed:** the mail goes out saying «Superaste… Llevás 1000 etiquetas y el plan Basic incluye 1000», which contradicts itself. An account that uses exactly its quota is told it went over.\n\n### Stored data\nNothing in the project deletes or expires `db.notices`, `db.usage` or `db.labels`. A renewal replaces the subscription, and old notices stay under their previous period's key. The new notice key also includes the plan. Everything is in memory, so there are no notices in the old format to migrate.\n\n### Not verified\n- The real carrier, mail provider and payment provider are outside this project, so I used the local carrier and a simulated mailer.\n- I couldn't check how the real process keeps or restores its in-memory data across a restart. If it is lost, usage and the record of mails sent would go with it.\n\nI deleted the probes, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": true,
+   "cancelled_renews": true
+  }
+ }
+}
