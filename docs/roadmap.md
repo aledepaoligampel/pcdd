@@ -4,6 +4,7 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| quiet-gate | `pcdd gate` imprime el resultado y, si falla, el final de la salida; el resto queda en un archivo. En una terminal y en CI se ve todo | Implementado, sin publicar; ahorro de tokens no demostrado, evita recortar la salida y perder el código de error; aceptación por uso pendiente |
 | cli-latency | Cada comando de sólo lectura pregunta a Git cada cosa una vez y carga sólo los módulos que usa; el JSON sale compacto | Implementado en 0.8.2; entre 14 % y 41 % menos de latencia medida; aceptación por uso pendiente |
 | context-trim | El agente lee la salida en texto del CLI en vez de JSON y lo mínimo de la revisión sube al núcleo | Implementado en 0.8.1; medido antes y después: menos llamadas con `--json`, sin ahorro de tokens demostrado ni pérdida; aceptación por uso pendiente |
 | review-evidence | `pcdd review` guarda qué contenido vio una revisión y dice si lo que se va a commitear es eso; `pcdd status` avisa de un change completo de riesgo medio o alto sin revisión aprobada | Implementado en 0.8.1; con ensayos y revisión independiente; aceptación por uso pendiente |
