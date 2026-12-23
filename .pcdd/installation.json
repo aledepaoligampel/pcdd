@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.8.2",
+  "version": "0.9.0",
   "adapters": [
     "codex",
     "claude"
@@ -10,12 +10,12 @@
     "AGENTS.md": "2553194101e959b46d97389ffdc3bfa701d7c7021c78ca840a2bd7aa4c149790",
     "CLAUDE.md": "5eba5f9929c82148d08422ba73176c19f69289a1709b187838242bef735f4dda",
     ".agents/skills/pcdd-work/SKILL.md": "946d1544f4d0303cb8349a4fcf05009a5a292056b83d35bcb1ae50474b3bfc89",
-    ".agents/skills/pcdd-review/SKILL.md": "db51e63b807613e605f784e279d62c3717b0f391be30eddd4da9d2c8ab953af8",
+    ".agents/skills/pcdd-review/SKILL.md": "69d9fd22e1441c3b3b224ca1354577bcbc073762cf47868f7f9e6aedd8f42415",
     ".agents/skills/pcdd-commit/SKILL.md": "61aad3ed6a0913784f3f3d61073543ccfe309c190f2f741b785bc8eed2b907de",
     ".agents/skills/pcdd-commit-review/SKILL.md": "1ea04a5f501fdcae039826205f977e9b04d664f0678c58ceb08ef46dc27d3387",
     ".agents/skills/pcdd-specs/SKILL.md": "d44f2aee96c0a67705b54376d84c99e8715823db4d820d9417e077ef0a38b321",
     ".claude/skills/pcdd-work/SKILL.md": "946d1544f4d0303cb8349a4fcf05009a5a292056b83d35bcb1ae50474b3bfc89",
-    ".claude/skills/pcdd-review/SKILL.md": "db51e63b807613e605f784e279d62c3717b0f391be30eddd4da9d2c8ab953af8",
+    ".claude/skills/pcdd-review/SKILL.md": "69d9fd22e1441c3b3b224ca1354577bcbc073762cf47868f7f9e6aedd8f42415",
     ".claude/skills/pcdd-commit/SKILL.md": "61aad3ed6a0913784f3f3d61073543ccfe309c190f2f741b785bc8eed2b907de",
     ".claude/skills/pcdd-commit-review/SKILL.md": "1ea04a5f501fdcae039826205f977e9b04d664f0678c58ceb08ef46dc27d3387",
     ".claude/skills/pcdd-specs/SKILL.md": "d44f2aee96c0a67705b54376d84c99e8715823db4d820d9417e077ef0a38b321"
