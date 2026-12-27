@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the PCDD command-line tool (a Python package on PyPI) through uv, pinned to
+// Runs the PCDD command-line tool (published on PyPI) through uv, pinned to
 // the release that matches this package's version:
 //   npx @pcdd-dev/cli@X.Y.Z <args>  ->  uv tool run pcdd@X.Y.Z <args>
 'use strict';

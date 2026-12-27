@@ -1,0 +1,345 @@
+{
+ "lang": "en",
+ "path": "/",
+ "other_path": "/es/",
+ "other_lang": "es",
+ "other_name": "Español",
+ "title": "PCDD — Ship with AI agents without losing the plot",
+ "description": "PCDD gives every change just enough process: a spec when it matters, a record that outlives the session, and a finish line you approve. Works with Codex, Claude Code and Antigravity.",
+ "skip": "Skip to content",
+ "home": "pcdd, home",
+ "nav": [
+  "Why",
+  "How it works",
+  "Get started",
+  "Compare"
+ ],
+ "star_label": "Star PCDD on GitHub",
+ "star": "Star",
+ "badge": "Open source · MIT · Codex, Claude Code, Antigravity",
+ "acro_extra": "",
+ "h1": [
+  "Ship with AI agents.",
+  "Without losing",
+  "the plot."
+ ],
+ "sub": "PCDD gives every change <em>just enough process</em>: a spec when it matters, a record that outlives the session, and a finish line you approve.",
+ "copy": "Copy",
+ "copied": "Copied",
+ "copy_label": "Copy install command",
+ "alt_lead": "or",
+ "alt": [
+  "uv tool install pcdd",
+  "pipx install pcdd",
+  "npx @pcdd-dev/cli",
+  "A single program, zero dependencies"
+ ],
+ "term_label": "PCDD command-line session",
+ "term_dir": "~/your-project",
+ "term": [
+  [
+   "cmd",
+   "pcdd init"
+  ],
+  [
+   "dim",
+   "  ›_ pcdd · each change, just enough."
+  ],
+  [
+   "ok",
+   "PCDD is ready."
+  ],
+  [
+   "dim",
+   "  Create  .pcdd/core.md"
+  ],
+  [
+   "dim",
+   "  Create  AGENTS.md"
+  ],
+  [
+   "dim",
+   "  Create  CLAUDE.md"
+  ],
+  [
+   "out",
+   "Your own content is preserved."
+  ],
+  [
+   "gap",
+   ""
+  ],
+  [
+   "cmd",
+   "pcdd new rate-limit"
+  ],
+  [
+   "ok",
+   "Change created: pcdd/changes/rate-limit.md"
+  ],
+  [
+   "out",
+   "Define specs before implementing."
+  ],
+  [
+   "gap",
+   ""
+  ],
+  [
+   "cmd",
+   "pcdd status rate-limit"
+  ],
+  [
+   "ok",
+   "2/3 tasks completed"
+  ]
+ ],
+ "works": "Works with your agent",
+ "works_note": "Other agents that read <code>AGENTS.md</code> can follow the core — not tested yet.",
+ "p_eyebrow": "The problem",
+ "p_h2": "AI coding fails in two opposite ways.",
+ "p_lead": "Most teams swing between them. One fix gets a ten-page spec; the next risky migration gets a prompt and a prayer.",
+ "p_cards": [
+  [
+   "Too little process",
+   "Fast today. Lost tomorrow.",
+   false,
+   [
+    "A new session forgets what was decided and why.",
+    "“Done” means it compiled, not that it works.",
+    "Risky changes get the same treatment as typos."
+   ]
+  ],
+  [
+   "Too much process",
+   "Safe on paper. Skipped in practice.",
+   false,
+   [
+    "A full spec for a one-line fix.",
+    "Ceremony burns context, tokens and patience.",
+    "So people stop following it — even when it matters."
+   ]
+  ],
+  [
+   "PCDD",
+   "Process proportional to risk.",
+   true,
+   [
+    "Small, clear work goes straight through.",
+    "Substantial work gets approved specs and a record.",
+    "Risky work gets independent review before commit."
+   ]
+  ]
+ ],
+ "m_eyebrow": "Why it matters",
+ "m_h2": "Thursday morning.<br>New session.",
+ "m_lead": "You started a feature on Monday. Same request, same agent — the only difference is what it can read.",
+ "m_without": "Without PCDD",
+ "m_with": "With PCDD",
+ "m_q1": "Let’s continue the rate limiting work.",
+ "m_q2": "Is it finished?",
+ "m_bad1": "Sure! Could you remind me which approach we agreed on and what’s already done?",
+ "m_bad2": "Yes, it’s done! The feature is implemented.",
+ "m_bad_v": "You re-explain. You find the bug later.",
+ "m_good1": "Resuming <span class=\"acc\">rate-limit</span>: 2/3 tasks done, tests passing. Next step: you test the lockout after 5 attempts.",
+ "m_good2": "The gate passed (<code>make ready</code>). It’s done when you accept it — here’s how to check.",
+ "m_good_v": "It reads the record. You decide when it’s done.",
+ "h_eyebrow": "How it works",
+ "h_h2": "Pick a change. Watch the process fit.",
+ "h_lead": "The agent assesses risk on its own terms, not by line count. Size alone never decides.",
+ "group": "Example change",
+ "risk_h": "## Risk",
+ "nodes": [
+  "Read context",
+  "Approved specs",
+  "Tasks",
+  "Implement",
+  "Checks",
+  "Evidence",
+  "Independent review",
+  "Your acceptance"
+ ],
+ "levels": [
+  [
+   "small",
+   "Fix a typo in the docs",
+   "Straight through.",
+   "Well-understood and bounded. The agent reads just enough context, makes the change and runs the checks. The diff is the record — no change document, no ceremony.",
+   "Risk: none",
+   "Record: the diff itself"
+  ],
+  [
+   "substantial",
+   "Add rate limiting to login",
+   "Define, then build.",
+   "The agent proposes verifiable specs and waits for your approval. Tasks, test results and the next step are written to pcdd/changes/rate-limit.md, so any session can pick it up.",
+   "Risk: item 2 (security)",
+   "Record: pcdd/changes/rate-limit.md"
+  ],
+  [
+   "high risk",
+   "Migrate auth to a new provider",
+   "Review before commit.",
+   "Irreversible effects and security on the line. After the gate passes, an independent review verifies the work, and you approve from a summary you can actually understand.",
+   "Risk: items 1, 2, 3 (data, security, contracts)",
+   "Record: change + independent review"
+  ]
+ ],
+ "c_eyebrow": "Continuity",
+ "c_h2": "Close the laptop.<br>Keep the context.",
+ "c_lead": "Every substantial change lives in one Markdown file in your repo: specs, tasks, evidence and the exact next step. A fresh session — or a different agent — reads that, not your entire history.",
+ "c_small": "Small starting context. Skills load only when needed. No external memory service.",
+ "c_s1": "Session 1 · Codex",
+ "c_s2": "Session 2 · Claude Code",
+ "c_doc_label": "Example change record",
+ "c_tasks": "2/3 tasks",
+ "c_doc": [
+  "S1 — Limit login attempts per IP. <span class=\"acc\">Approved.</span>",
+  "T1 (S1) Write the failing test",
+  "T2 (S1) Implement the limiter",
+  "T3 (S1) Verify and accept",
+  "Next step: user tests lockout after 5 attempts."
+ ],
+ "s_eyebrow": "Get started",
+ "s_h2": "Three steps.<br>Nothing new to learn.",
+ "s_lead": "No new app, no account, no config to write. You keep using your agent the way you already do.",
+ "s_steps": [
+  [
+   "Install once",
+   null,
+   "One line. It downloads a single program and checks it. Nothing else to install."
+  ],
+  [
+   "Add it to your project",
+   "pcdd init",
+   "Preview first with <code>--dry-run</code>. Your own content is preserved, and <code>pcdd rollback</code> undoes it."
+  ],
+  [
+   "Just describe the change",
+   "“Add rate limiting to the login endpoint.”",
+   "Open Codex, Claude Code or Antigravity. The agent picks the right amount of process and asks only what it needs."
+  ]
+ ],
+ "y_eyebrow": "You stay in charge",
+ "y_h2": "The agent proposes.<br>You decide.",
+ "y_feats": [
+  [
+   "You approve the specs",
+   "Verifiable criteria, with your words quoted, before any code is written."
+  ],
+  [
+   "Evidence, not vibes",
+   "Test-first when the result is clear; otherwise the record says what remains unverified."
+  ],
+  [
+   "No surprise commits",
+   "Commits, pushes and publishing need your explicit go-ahead. No AI attribution added."
+  ],
+  [
+   "Yours, locally",
+   "Plain Markdown in your repo. Preview, update and roll back installs. No service, no lock-in."
+  ]
+ ],
+ "x_eyebrow": "Compare",
+ "x_h2": "Not the lightest.<br>The one that fits.",
+ "x_lead": "Same change, three approaches. See how much process each one asks for.",
+ "x_names": [
+  [
+   "SDD",
+   "Spec-Driven"
+  ],
+  [
+   "ODD",
+   "Organic Driven"
+  ],
+  [
+   "PCDD",
+   "Progressive Change-Driven"
+  ]
+ ],
+ "x_step": [
+  "step",
+  "steps"
+ ],
+ "x_key": [
+  "Your acceptance",
+  "Independent review"
+ ],
+ "x_sets": [
+  [
+   "Spec-first workflows pay full ceremony for a one-line change. PCDD goes straight through — and you still check the result.",
+   [
+    "Spec",
+    "Plan",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Implement",
+    "Checks",
+    "Your acceptance"
+   ]
+  ],
+  [
+   "Here PCDD looks like SDD — plus a change record any session or agent can resume, and your sign-off at the end.",
+   [
+    "Spec",
+    "Plan",
+    "Tasks",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Context notes",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Approved specs",
+    "Tasks",
+    "Implement",
+    "Checks",
+    "Change record",
+    "Your acceptance"
+   ]
+  ],
+  [
+   "When security and irreversible effects are on the line, PCDD adds an independent review after the gate, before anything is committed.",
+   [
+    "Spec",
+    "Plan",
+    "Tasks",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Context notes",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Approved specs",
+    "Tasks",
+    "Implement",
+    "Checks",
+    "Change record",
+    "Independent review",
+    "Your acceptance"
+   ]
+  ]
+ ],
+ "x_disclaimer": "Shapes follow each approach’s organizing idea; real implementations vary. We haven’t measured time or tokens yet — when we do, we’ll publish the method with the numbers.",
+ "f_h2": "Each change,<br>just enough process.",
+ "f_lead": "Install in one line. Try it on your next change.",
+ "f_star": "Star on GitHub",
+ "footer": "PCDD {version} is an early toolkit. The CLI manages files and records; instructions guide the agent but can’t guarantee a model follows them. Checks and your acceptance stay essential. Codex, Claude Code and Antigravity are trademarks of their respective owners; PCDD is not affiliated with them.",
+ "og_alt": "PCDD: ship with AI agents without losing the plot.",
+ "license": "MIT License",
+ "footer_label": "Footer",
+ "skipped": "skipped",
+ "copied_status": "Install command copied."
+}

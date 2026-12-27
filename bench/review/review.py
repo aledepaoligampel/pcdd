@@ -75,7 +75,7 @@ def build(case, target, toolkit=None, fixed=False):
     own = HERE / 'cases' / case / 'base'
     shutil.copytree(own if own.exists() else HERE / 'base', target, ignore=ignore)
     if toolkit:
-        sh([sys.executable, str(toolkit / 'pcdd.py'), 'init', '--adapters', 'claude'], target)
+        sh([str(toolkit / 'bin/pcdd'), 'init', '--adapters', 'claude'], target)
         config = json.loads((target / '.pcdd/config.json').read_text())
         config['gate'] = [TESTS]
         (target / '.pcdd/config.json').write_text(json.dumps(config, indent=2) + '\n')

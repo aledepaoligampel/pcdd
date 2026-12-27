@@ -1,0 +1,25 @@
+[package]
+name = "pcdd"
+version = "0.11.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Progressive Change-Driven Development: a local toolkit for working with AI coding agents"
+license = "MIT"
+repository = "https://github.com/aledepaoligampel/pcdd"
+publish = false
+include = ["/src/**/*.rs", "/src/pcdd_toolkit/assets/**", "/src/pcdd_toolkit/locales/*.json", "/LICENSE", "/README.md"]
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order", "unbounded_depth"] }
+sha2 = "0.11"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

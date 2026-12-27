@@ -22,7 +22,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="PCDD: programá con agentes de IA sin perder el hilo.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PCDD","alternateName":"Progressive Change-Driven Development","description":"PCDD le da a cada cambio el proceso justo: una spec cuando importa, un registro que sobrevive a la sesión y una línea de llegada que aprobás vos. Funciona con Codex, Claude Code y Antigravity.","url":"https://pcdd.dev/es/","inLanguage":"es","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","softwareVersion":"0.10.0","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://pypi.org/project/pcdd/","sameAs":["https://github.com/aledepaoligampel/pcdd","https://pypi.org/project/pcdd/"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PCDD","alternateName":"Progressive Change-Driven Development","description":"PCDD le da a cada cambio el proceso justo: una spec cuando importa, un registro que sobrevive a la sesión y una línea de llegada que aprobás vos. Funciona con Codex, Claude Code y Antigravity.","url":"https://pcdd.dev/es/","inLanguage":"es","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","softwareVersion":"0.11.0","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://pypi.org/project/pcdd/","sameAs":["https://github.com/aledepaoligampel/pcdd","https://pypi.org/project/pcdd/"]}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
@@ -42,11 +42,11 @@
 <div class="gridbg" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div>
 <div class="hero-in">
 <div class="hero-l">
-<a class="badge rise" href="https://github.com/aledepaoligampel/pcdd"><b>v0.10</b>Código abierto · MIT · Codex, Claude Code, Antigravity</a>
+<a class="badge rise" href="https://github.com/aledepaoligampel/pcdd"><b>v0.11</b>Código abierto · MIT · Codex, Claude Code, Antigravity</a>
 <p class="acro rise"><b>P</b>rogressive <b>C</b>hange-<b>D</b>riven <b>D</b>evelopment<small> · desarrollo progresivo guiado por cambios</small></p>
 <h1 class="rise"><span>Programá con IA.</span><span>Sin perder</span><span class="acc">el hilo.</span></h1>
 <p class="sub rise">PCDD le da a cada cambio <em>el proceso justo</em>: una spec cuando importa, un registro que sobrevive a la sesión y una línea de llegada que aprobás vos.</p>
-<div class="install rise"><div class="cmd beam"><code><span class="p">$ </span>curl -fsSL https://pcdd.dev/install.sh | sh</code><button type="button" hidden data-copy="curl -fsSL https://pcdd.dev/install.sh | sh" data-done="Copiado" aria-label="Copiar el comando de instalación">Copiar</button></div><p class="alt">o <span>uv tool install pcdd</span> · <span>pipx install pcdd</span> · <span>npx @pcdd-dev/cli</span> · <span>Python 3.9+, sin dependencias</span></p></div>
+<div class="install rise"><div class="cmd beam"><code><span class="p">$ </span>curl -fsSL https://pcdd.dev/install.sh | sh</code><button type="button" hidden data-copy="curl -fsSL https://pcdd.dev/install.sh | sh" data-done="Copiado" aria-label="Copiar el comando de instalación">Copiar</button></div><p class="alt">o <span>uv tool install pcdd</span> · <span>pipx install pcdd</span> · <span>npx @pcdd-dev/cli</span> · <span>Un solo programa, sin dependencias</span></p></div>
 </div>
 <div class="term-w fade">
 <figure class="term" aria-label="Sesión de la CLI de PCDD">
@@ -115,7 +115,7 @@ S1 — Limitar intentos de login por IP. <span class="acc">Aprobada.</span>
 </div></section>
 <section id="start" class="bt soft"><div class="wrap">
 <div class="head reveal"><p class="eyebrow">Empezar</p><h2>Tres pasos.<br>Nada nuevo que aprender.</h2><p class="lead">Sin app nueva, sin cuenta, sin configuración que escribir. Seguís usando tu agente como ya lo hacés.</p></div>
-<ol class="grid g300 plain"><li class="card step reveal"><span class="num">1</span><h3>Instalá una vez</h3><code class="box"><span class="p">$ </span>curl -fsSL https://pcdd.dev/install.sh | sh</code><p>Una línea. Instala uv si falta. Python 3.9+, sin dependencias de runtime.</p></li><li class="card step reveal"><span class="num">2</span><h3>Sumalo a tu proyecto</h3><code class="box"><span class="p">$ </span>pcdd init</code><p>Mirá antes la vista previa con <code>--dry-run</code>. Tu contenido se conserva y <code>pcdd rollback</code> lo deshace.</p></li><li class="card step reveal"><span class="num">3</span><h3>Contale el cambio</h3><div class="box quote">«Agregá rate limiting al endpoint de login.»</div><p>Abrí Codex, Claude Code o Antigravity. El agente elige cuánto proceso hace falta y pregunta solo lo necesario.</p></li></ol>
+<ol class="grid g300 plain"><li class="card step reveal"><span class="num">1</span><h3>Instalá una vez</h3><code class="box"><span class="p">$ </span>curl -fsSL https://pcdd.dev/install.sh | sh</code><p>Una línea. Descarga un solo programa y lo verifica. No hace falta instalar nada más.</p></li><li class="card step reveal"><span class="num">2</span><h3>Sumalo a tu proyecto</h3><code class="box"><span class="p">$ </span>pcdd init</code><p>Mirá antes la vista previa con <code>--dry-run</code>. Tu contenido se conserva y <code>pcdd rollback</code> lo deshace.</p></li><li class="card step reveal"><span class="num">3</span><h3>Contale el cambio</h3><div class="box quote">«Agregá rate limiting al endpoint de login.»</div><p>Abrí Codex, Claude Code o Antigravity. El agente elige cuánto proceso hace falta y pregunta solo lo necesario.</p></li></ol>
 </div></section>
 <section class="bt"><div class="wrap">
 <div class="head reveal"><p class="eyebrow">Vos tenés el control</p><h2>El agente propone.<br>Vos decidís.</h2></div>
@@ -134,7 +134,7 @@ S1 — Limitar intentos de login por IP. <span class="acc">Aprobada.</span>
 </main>
 <p class="sr" role="status" data-status data-msg="Comando de instalación copiado."></p>
 <footer class="bt"><div class="row">
-<p>PCDD v0.10 es un toolkit temprano. La CLI gestiona archivos y registros; las instrucciones guían al agente pero no garantizan que el modelo las siga. Los checks y tu aceptación siguen siendo esenciales. Codex, Claude Code y Antigravity son marcas de sus respectivos dueños; PCDD no está afiliado a ellos.</p>
+<p>PCDD v0.11 es un toolkit temprano. La CLI gestiona archivos y registros; las instrucciones guían al agente pero no garantizan que el modelo las siga. Los checks y tu aceptación siguen siendo esenciales. Codex, Claude Code y Antigravity son marcas de sus respectivos dueños; PCDD no está afiliado a ellos.</p>
 <nav aria-label="Pie de página"><a href="https://github.com/aledepaoligampel/pcdd">GitHub</a><a href="https://github.com/aledepaoligampel/pcdd/blob/main/LICENSE">Licencia MIT</a><a href="/" lang="en" hreflang="en">English</a></nav>
 </div></footer>
 </body>

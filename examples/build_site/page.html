@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="https://pcdd.dev{{path}}">
+<link rel="alternate" hreflang="en" href="https://pcdd.dev/">
+<link rel="alternate" hreflang="es" href="https://pcdd.dev/es/">
+<link rel="alternate" hreflang="x-default" href="https://pcdd.dev/">
+<meta name="theme-color" content="#09090B">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pcdd.dev{{path}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:locale" content="{{locale}}">
+<meta property="og:locale:alternate" content="{{other_locale}}">
+<meta property="og:site_name" content="PCDD">
+<meta property="og:image" content="https://pcdd.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{og_alt}}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{structured_data}}</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{css}}">
+<script src="{{js}}" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">{{skip}}</a>
+<header class="top"><nav class="topnav" aria-label="PCDD">
+<a class="brand" href="#top" aria-label="{{home}}">{{logo}}pcdd</a>
+<div class="navr">{{navlinks}}
+<a class="star" href="{{repo}}" aria-label="{{star_label}}">{{star_icon}}{{star}}<span class="count" data-stars hidden></span></a>
+<div class="lang">{{lang_sw}}</div>
+</div></nav></header>
+<main id="main">
+<section id="top" class="hero">
+<div class="gridbg" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div>
+<div class="hero-in">
+<div class="hero-l">
+<a class="badge rise" href="{{repo}}"><b>{{version}}</b>{{badge}}</a>
+<p class="acro rise"><b>P</b>rogressive <b>C</b>hange-<b>D</b>riven <b>D</b>evelopment{{acro_extra}}</p>
+<h1 class="rise"><span>{{h1.0}}</span><span>{{h1.1}}</span><span class="acc">{{h1.2}}</span></h1>
+<p class="sub rise">{{sub}}</p>
+<div class="install rise">{{cmd_box}}<p class="alt">{{alt_lead}} {{alternatives}}</p></div>
+</div>
+<div class="term-w fade">
+<figure class="term" aria-label="{{term_label}}">
+<div class="bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>{{term_dir}}</span></div>
+<div class="screen" data-term aria-hidden="true">{{terminal}}<span class="caret"></span></div>
+<pre class="sr">{{transcript}}</pre>
+</figure>
+</div>
+</div>
+</section>
+<section class="works bt" aria-label="{{works}}"><div class="row reveal">
+<span class="lbl">{{works}}</span>{{agents}}<p>{{works_note}}</p>
+</div></section>
+<section id="why" class="bt"><div class="wrap">
+{{p_head}}
+<div class="grid g300">{{pcards}}</div>
+</div></section>
+<section class="bt"><div class="wrap">
+{{m_head}}
+<div class="grid g340">
+<div class="chat reveal"><div>{{m_without}}</div><div class="msgs">
+<div class="me">{{m_q1}}</div><div class="ai">{{m_bad1}}</div>
+<div class="me">{{m_q2}}</div><div class="ai">{{m_bad2}}</div>
+<p class="verdict">{{m_bad_v}}</p></div></div>
+<div class="chat hi reveal"><div>{{m_with}}</div><div class="msgs">
+<div class="me">{{m_q1}}</div><div class="ai">{{m_good1}}</div>
+<div class="me">{{m_q2}}</div><div class="ai">{{m_good2}}</div>
+<p class="verdict">{{m_good_v}}</p></div></div>
+</div>
+</div></section>
+<section id="how" class="bt soft"><div class="wrap">
+{{h_head}}
+<div class="panel reveal">{{level_tabs}}{{level_panels}}</div>
+</div></section>
+<section class="bt"><div class="wrap split">
+<div class="head reveal"><p class="eyebrow">{{c_eyebrow}}</p><h2>{{c_h2}}</h2><p class="lead">{{c_lead}}</p><p class="small">{{c_small}}</p></div>
+<div class="reveal">
+<div class="sessions"><span>{{c_s1}}</span><i aria-hidden="true" class="wire"></i><span>{{c_s2}}</span></div>
+<figure class="doc" aria-label="{{c_doc_label}}">
+<div><span>pcdd/changes/rate-limit.md</span><span class="acc">{{c_tasks}}</span></div>
+<pre><span class="h">## Specs</span>
+{{c_doc.0}}
+
+<span class="h">## Tasks</span>
+<span class="acc">- [x]</span> {{c_doc.1}}
+<span class="acc">- [x]</span> {{c_doc.2}}
+<span class="h">- [ ]</span> {{c_doc.3}}
+
+<span class="h">## Continuation</span>
+<span class="next">{{c_doc.4}}</span></pre>
+</figure>
+</div>
+</div></section>
+<section id="start" class="bt soft"><div class="wrap">
+{{s_head}}
+<ol class="grid g300 plain">{{steps}}</ol>
+</div></section>
+<section class="bt"><div class="wrap">
+{{y_head}}
+<div class="grid g240">{{feats}}</div>
+</div></section>
+<section id="compare" class="bt"><div class="wrap">
+{{x_head}}
+<div class="panel reveal">{{compare_tabs}}{{compare_panels}}</div>
+</div></section>
+<section class="cta bt"><div class="glow" aria-hidden="true"></div>
+<div class="cta-in reveal">
+<h2>{{f_h2}}</h2><p class="lead">{{f_lead}}</p>
+{{cmd_box}}
+<a class="gh" href="{{repo}}">{{github_icon}}{{f_star}}<span class="count" data-stars hidden></span></a>
+</div></section>
+</main>
+<p class="sr" role="status" data-status data-msg="{{copied_status}}"></p>
+<footer class="bt"><div class="row">
+<p>{{footer}}</p>
+<nav aria-label="{{footer_label}}"><a href="{{repo}}">GitHub</a><a href="{{repo}}/blob/main/LICENSE">{{license}}</a><a href="{{other_path}}" lang="{{other_lang}}" hreflang="{{other_lang}}">{{other_name}}</a></nav>
+</div></footer>
+</body>
+</html>
