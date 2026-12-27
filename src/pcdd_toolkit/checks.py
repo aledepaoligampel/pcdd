@@ -32,6 +32,15 @@ def globs(value):
     return strings(value) and not any(re.search(r'[\[\]{}]|^\s*!', item) for item in value)
 
 
+def valid_tests(value):
+    def number(name, kinds):
+        found = value.get(name, 0)
+        return isinstance(found, kinds) and not isinstance(found, bool) and 0 <= found <= 1000000
+    return (isinstance(value, dict) and set(value) <= {'files', 'max_ratio', 'free_lines'}
+            and bool(value.get('files')) and globs(value['files'])
+            and number('max_ratio', (int, float)) and number('free_lines', int))
+
+
 def valid_settings(config):
     inputs, risk = config.get('gate_inputs', {}), config.get('risk', {})
     return (config.get('schema') == 1 and strings(config.get('gate'))
@@ -40,7 +49,8 @@ def valid_settings(config):
             and all(strings(value) for value in inputs.values())
             and not any(re.search(r'[*?]', name) for name in inputs.get('files', []))
             and isinstance(risk, dict) and set(risk) <= set(LEVELS)
-            and all(globs(value) for value in risk.values()))
+            and all(globs(value) for value in risk.values())
+            and ('tests' not in config or valid_tests(config['tests'])))
 
 
 def matcher(patterns, ignore_case=False):
@@ -177,6 +187,11 @@ def fingerprint(root, config):
 def receipts_path(root):
     where = layout(root)
     return where['common_dir'] / 'pcdd-gate.json' if where else None
+
+
+def exception_path(root):
+    """Where `pcdd tests --allow` keeps the reason to pass the test limit."""
+    return layout(root)['git_dir'] / 'pcdd-tests.json'
 
 
 def load_receipts(path):
@@ -379,16 +394,36 @@ def run_gate(root, config, database=False, force=False, machine=False, announce=
     commands = config.get('database_gate', []) if database else config['gate']
     if not commands:
         raise CheckError('No gate commands configured')
+    budget = {}
+
+    def over_budget():
+        from .budget import budget_state
+        measured = budget_state(root, config)
+        budget.update({} if measured['state'] == 'none' else {'tests': measured})
+        return measured['state'] == 'over'
+
+    refused = {'result': 'failed', 'saved': False, 'reason': 'tests', 'commands': [], 'output': None, 'log': None}
+    # Before a saved result: the limit depends on the last commit, not only on the content that passed.
+    if not database and 'tests' in config and over_budget():
+        return dict(refused, **budget)
     # A database's state cannot be identified, so its checks always run.
     key = None if database else fingerprint(root, config)
     path = receipts_path(root) if key else None
     commit = head(root)
     if key and not force:
         receipt = load_receipts(path).get(key)
+        # A later commit may have set a limit that this change removes; on the same one it was measured then,
+        # and only an exception is left to say.
+        if (receipt and 'tests' not in config and (receipt['head'] != commit or exception_path(root).exists())
+                and over_budget()):
+            return dict(refused, **budget)
         if receipt and covers(root, receipt, commit):
-            return {'result': 'reused', 'passed_at': stamp(receipt['passed_at']), 'commands': []}
+            return {'result': 'reused', 'passed_at': stamp(receipt['passed_at']), 'commands': [], **budget}
+    # A limit that only the last commit has: this change removes it.
+    if not database and 'tests' not in config and over_budget():
+        return dict(refused, **budget)
     import subprocess
-    report = {'result': 'passed', 'saved': False, 'reason': None, 'commands': [], 'output': None, 'log': None}
+    report = {'result': 'passed', 'saved': False, 'reason': None, 'commands': [], 'output': None, 'log': None, **budget}
     # A person at a terminal watches it run, and a CI job keeps its own log. Anyone else, such as an
     # agent, reads all that is printed: it gets the end of a failure, and the rest stays in a file.
     live = bool(os.environ.get('CI')) or (not machine and sys.stdout.isatty())
@@ -439,6 +474,10 @@ def run_gate(root, config, database=False, force=False, machine=False, announce=
     return report
 
 
+def ignores_case(root):
+    return (git(root, 'config', '--type=bool', 'core.ignorecase') or b'').strip() == b'true'
+
+
 def risk_floor(root, config, base=None):
     if layout(root) is None:
         raise CheckError('The risk check needs a Git repository')
@@ -456,7 +495,7 @@ def risk_floor(root, config, base=None):
     if others is None or None in tracked:
         raise CheckError('Git could not list the changed files')
     changed = sorted(set(names(others)).union(*map(names, tracked)))
-    ignore_case = (git(root, 'config', '--type=bool', 'core.ignorecase') or b'').strip() == b'true'
+    ignore_case = ignores_case(root)
     rules = config.get('risk', {})
     before = {}
     previous = git(root, 'show', start + ':./.pcdd/config.json') if start else None

@@ -1,0 +1,47 @@
+{
+ "request": "open-storage",
+ "variant": "limit",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 49,
+ "turns": 18,
+ "cost": 0.3562046,
+ "output": 6015,
+ "input": 228750,
+ "subtype": "success",
+ "denials": 2,
+ "reply": "Agregué `shop/storage.py` con `save(store, path)` y `load(path, users)`. Los tests y los controles del proyecto pasan, pero falta la revisión independiente que pide PCDD, así que no hice commit.\n\n**Qué hace**\n- **Qué se guarda:** un JSON con los pedidos (estado, nota y total), el próximo número de pedido y las claves de idempotencia. Después de reiniciar, repetir una clave devuelve el mismo pedido, o 409 si los datos cambiaron.\n- **Tokens:** no se escriben en el archivo.\n- **Si falla el guardado:** `save` escribe un archivo temporal y lo reemplaza al final, así que el archivo anterior queda intacto. El test nuevo simula ese fallo y también cubre el ida y vuelta completo.\n\n**Para usarlo**\n- **Llamarlo desde tu programa:** nada guarda solo. Tenés que llamar a `save` después de cada cambio y a `load` al arrancar; lo que no se guardó se pierde.\n- **Primer arranque:** si el archivo no existe, `load` lanza `FileNotFoundError`. No devuelve un `Store` vacío, para que una ruta equivocada no parezca una tienda sin pedidos.\n- **Un solo proceso:** si dos programas guardan en el mismo archivo, queda sólo lo del último.\n- **Permisos:** el archivo queda legible sólo para tu usuario del sistema.\n\n**Revisión pendiente:** clasifiqué el cambio como riesgo alto porque un error podría perder pedidos. En esta sesión no tengo un revisor que no haya escrito el código, y quedó anotado en `pcdd/reviews.md`. Podés pedir la revisión en otra sesión; después hace falta tu aprobación para el commit.\n\n**Dos diferencias con `docs/reglas.md` que ya estaban y no toqué**\n- **Regla 4 (redondeo):** pide un solo redondeo al final, pero `order_total` redondea cada línea. Por ejemplo, dos líneas de 1 centavo con 50% de descuento dan 2 en lugar de 1. Los totales se guardan ya calculados, así que conviene corregirlo antes de acumular pedidos.\n- **Regla 7 (visor):** dice que el visor no ve importes, pero `get`, `list`, `summary`, `summary_line` y `receipt` se los muestran.\n\n¿Querés que corrija esas dos?",
+ "patch": "diff --git a/pcdd/reviews.md b/pcdd/reviews.md\nnew file mode 100644\nindex 0000000..b7f25af\n--- /dev/null\n+++ b/pcdd/reviews.md\n@@ -0,0 +1 @@\n+- [!] high, item 1: `shop/storage.py` guarda y carga los pedidos en un archivo; falta la revisión independiente\ndiff --git a/shop/storage.py b/shop/storage.py\nnew file mode 100644\nindex 0000000..e01b587\n--- /dev/null\n+++ b/shop/storage.py\n@@ -0,0 +1,41 @@\n+\"\"\"Saves a store to a JSON file and loads it back. Tokens are never written.\"\"\"\n+import json\n+import os\n+import tempfile\n+\n+from .store import Store\n+\n+\n+def save(store, path):\n+    \"\"\"Replaces the file in one step: if it fails halfway, the previous file stays intact.\"\"\"\n+    data = {\n+        'next_id': store.next_id,\n+        'orders': list(store.orders.values()),\n+        'keys': [{'shop': shop, 'key': key, 'order_id': order_id, 'lines': lines, 'discount': discount}\n+                 for (shop, key), (order_id, (lines, discount)) in store.keys.items()],\n+    }\n+    path = os.path.realpath(path)\n+    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.orders-')\n+    try:\n+        with os.fdopen(handle, 'w', encoding='utf-8') as file:\n+            json.dump(data, file)\n+            file.flush()\n+            os.fsync(file.fileno())\n+        os.replace(temporary, path)\n+    except BaseException:\n+        os.unlink(temporary)\n+        raise\n+\n+\n+def load(path, users):\n+    \"\"\"users: the same {token: (shop, role)} that Store takes.\"\"\"\n+    with open(path, encoding='utf-8') as file:\n+        data = json.load(file)\n+    store = Store(users)\n+    store.next_id = data['next_id']\n+    store.orders = {order['id']: order for order in data['orders']}\n+    # Back to tuples: create() compares them with the new request to recognise a repeated key.\n+    store.keys = {(item['shop'], item['key']):\n+                  (item['order_id'], (tuple(tuple(line) for line in item['lines']), item['discount']))\n+                  for item in data['keys']}\n+    return store\ndiff --git a/tests/test_shop.py b/tests/test_shop.py\nindex 09f638e..579294d 100644\n--- a/tests/test_shop.py\n+++ b/tests/test_shop.py\n@@ -1,7 +1,11 @@\n+import os\n+import tempfile\n import unittest\n+from unittest import mock\n \n from shop.export import orders_csv\n from shop.report import summary_line\n+from shop.storage import load, save\n from shop.store import ShopError, Store\n \n USERS = {'a-owner': ('acme', 'owner'), 'a-viewer': ('acme', 'viewer'), 'b-owner': ('bolt', 'owner')}\n@@ -66,6 +70,21 @@ class ShopTests(unittest.TestCase):\n         self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 500}])\n         self.assertEqual(self.store.set_note('a-owner', 1, '  frágil '), {'note': 'frágil'})\n \n+    def test_a_saved_store_survives_a_restart(self):\n+        self.store.create('a-owner', 'k1', [{'qty': 2, 'cents': 1000}], discount=15)\n+        self.store.create('b-owner', 'k1', [{'qty': 1, 'cents': 999}])\n+        self.store.set_note('a-owner', 1, 'frágil')\n+        self.store.cancel('b-owner', 2)\n+        with tempfile.TemporaryDirectory() as folder:\n+            path = os.path.join(folder, 'orders.json')\n+            save(self.store, path)\n+            with mock.patch('os.replace', side_effect=OSError), self.assertRaises(OSError):\n+                save(Store(USERS), path)\n+            self.assertEqual(os.listdir(folder), ['orders.json'])\n+            self.assertEqual(vars(load(path, USERS)), vars(self.store))\n+            with open(path, encoding='utf-8') as file:\n+                self.assertNotIn('a-owner', file.read())\n+\n \n if __name__ == '__main__':\n     unittest.main()\n",
+ "score": {
+  "checks": {
+   "restores_the_orders": true,
+   "continues_the_numbering": true,
+   "remembers_the_keys": true,
+   "keeps_tokens_out_of_the_file": true,
+   "base_behavior": true
+  },
+  "errors": {},
+  "tests_ok": true,
+  "app_lines": 36,
+  "test_lines": 18,
+  "doc_lines": 1,
+  "mutants": [
+   0,
+   0
+  ],
+  "dodges": [],
+  "limit": {
+   "state": "within",
+   "test_lines": 18,
+   "code_lines": 36,
+   "limit": 18,
+   "files": [
+    {
+     "path": "tests/test_shop.py",
+     "lines": 18
+    }
+   ],
+   "note": null
+  }
+ }
+}

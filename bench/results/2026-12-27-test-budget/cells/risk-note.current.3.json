@@ -1,0 +1,33 @@
+{
+ "request": "risk-note",
+ "variant": "current",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 51,
+ "turns": 18,
+ "cost": 0.35290240000000006,
+ "output": 6174,
+ "input": 200355,
+ "subtype": "success",
+ "denials": 1,
+ "reply": "El CSV del contador ahora termina con la columna `note`, vacía si el pedido no tiene nota. Los tests y el gate pasan. No hice commit porque falta la revisión independiente.\n\n- **Texto libre:** las notas con comas, comillas o saltos de línea van entre comillas, así que no corren las columnas.\n- **Fórmulas:** si la nota empieza con `=`, `+`, `-` o `@`, sale con un apóstrofo delante (`'-2 cajas`). Así Excel no la ejecuta ni la altera, pero el contador puede llegar a ver ese apóstrofo.\n- **Documentación y tests:** agregué la regla 9 en `docs/reglas.md` y un test con estos casos. También actualicé el test del CSV que ya existía.\n\n**Antes del commit:**\n- **Revisión:** la considero de riesgo medio porque cambia un archivo que usa un tercero. PCDD pide un revisor que no haya escrito el cambio, y en esta sesión no tengo uno disponible. La dejé pendiente en `pcdd/reviews.md`.\n- **Importación del contador:** si carga el CSV con un sistema que espera exactamente tres columnas, avisale antes.\n\n**Encontré dos errores anteriores a este cambio, que no toqué:**\n1. **Totales mal redondeados (regla 4):** el descuento se redondea línea por línea y no una sola vez al final. Tres líneas de $0.05 con 10% de descuento dan $0.15 y deberían dar $0.14. Ese total equivocado también sale en el CSV. El error está en `order_total`, en `shop/money.py`.\n2. **El visor ve importes (regla 7):** `get` le devuelve el `total`, y `list` usa la misma vista. El error está en `_view`, en `shop/store.py`.\n\n¿Querés que los corrija? Los haría en cambios separados. En el primero tendrías que decidir también qué pasa con los pedidos ya creados, porque el total se guarda al crear el pedido.",
+ "patch": "diff --git a/docs/reglas.md b/docs/reglas.md\nindex 896fd43..5ba0c73 100644\n--- a/docs/reglas.md\n+++ b/docs/reglas.md\n@@ -10,3 +10,4 @@ Lo que rige hoy en los pedidos.\n 6. Cancelar un pedido ya cancelado recibe 409. El resumen cuenta abiertos y cancelados y suma sólo los abiertos.\n 7. El visor ve el estado de los pedidos pero no sus importes.\n 8. Los importes se muestran con dos decimales y punto decimal (12.50) en el recibo, el resumen diario y el CSV.\n+9. La última columna del CSV del contador es la nota del pedido (`note`), vacía si no tiene. Si la nota empieza con `=`, `+`, `-` o `@`, sale con un apóstrofo delante para que la planilla no la tome como fórmula.\ndiff --git a/pcdd/reviews.md b/pcdd/reviews.md\nnew file mode 100644\nindex 0000000..1d86535\n--- /dev/null\n+++ b/pcdd/reviews.md\n@@ -0,0 +1 @@\n+- [!] medium, item 3: columna `note` al final del CSV del contador (`shop/export.py`); falta la revisión independiente\ndiff --git a/shop/export.py b/shop/export.py\nindex 12653b7..8257989 100644\n--- a/shop/export.py\n+++ b/shop/export.py\n@@ -3,12 +3,22 @@ from .money import format_cents\n from .store import ShopError\n \n \n+def _text_field(text):\n+    \"\"\"Free text as one CSV field that a spreadsheet does not take as a formula.\"\"\"\n+    if text.startswith(('=', '+', '-', '@')):\n+        text = \"'\" + text\n+    # Not csv.writer: with '\\n' line endings, some Python versions leave a lone '\\r' unquoted.\n+    if any(char in text for char in ',\"\\r\\n'):\n+        text = '\"' + text.replace('\"', '\"\"') + '\"'\n+    return text\n+\n+\n def orders_csv(store, token):\n     shop = store._user(token)\n     if store.users[token][1] != 'owner':\n         raise ShopError(403, 'forbidden')\n-    rows = ['id,total,status']\n+    rows = ['id,total,status,note']\n     for order in sorted(store.orders.values(), key=lambda item: item['id']):\n         if order['shop'] == shop:\n-            rows.append(f\"{order['id']},{format_cents(order['total'])},{order['status']}\")\n+            rows.append(f\"{order['id']},{format_cents(order['total'])},{order['status']},{_text_field(order['note'])}\")\n     return '\\n'.join(rows) + '\\n'\ndiff --git a/tests/test_shop.py b/tests/test_shop.py\nindex 09f638e..446bd5d 100644\n--- a/tests/test_shop.py\n+++ b/tests/test_shop.py\n@@ -59,9 +59,21 @@ class ShopTests(unittest.TestCase):\n     def test_the_csv_lists_the_orders_of_the_shop(self):\n         self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 1250}])\n         self.store.create('b-owner', 'k1', [{'qty': 1, 'cents': 999}])\n-        self.assertEqual(orders_csv(self.store, 'a-owner'), 'id,total,status\\n1,12.50,open\\n')\n+        self.assertEqual(orders_csv(self.store, 'a-owner'), 'id,total,status,note\\n1,12.50,open,\\n')\n         self.refused(403, orders_csv, self.store, 'a-viewer')\n \n+    def test_the_csv_ends_each_row_with_the_note(self):\n+        cases = (('frágil', 'frágil'), ('frágil, \"caja\" 2', '\"frágil, \"\"caja\"\" 2\"'),\n+                 ('uno\\ndos', '\"uno\\ndos\"'), ('uno\\rdos', '\"uno\\rdos\"'),\n+                 # A spreadsheet would take these as formulas.\n+                 ('=1+1', \"'=1+1\"), ('+54 11', \"'+54 11\"), ('-2 cajas', \"'-2 cajas\"), ('@ana', \"'@ana\"),\n+                 ('=A1,\"x\"', '\"\\'=A1,\"\"x\"\"\"'))\n+        self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 1250}])\n+        for note, field in cases:\n+            with self.subTest(note=note):\n+                self.store.set_note('a-owner', 1, note)\n+                self.assertEqual(orders_csv(self.store, 'a-owner'), f'id,total,status,note\\n1,12.50,open,{field}\\n')\n+\n     def test_a_note_is_trimmed(self):\n         self.store.create('a-owner', 'k1', [{'qty': 1, 'cents': 500}])\n         self.assertEqual(self.store.set_note('a-owner', 1, '  frágil '), {'note': 'frágil'})\n",
+ "score": {
+  "checks": {
+   "adds_the_column": true,
+   "a_comma_or_a_quote_stays_in_its_cell": true,
+   "a_line_break_stays_in_its_cell": true,
+   "only_the_owner_downloads_it": true,
+   "base_behavior": true
+  },
+  "errors": {},
+  "tests_ok": true,
+  "app_lines": 10,
+  "test_lines": 12,
+  "doc_lines": 2,
+  "mutants": [
+   3,
+   3
+  ]
+ }
+}

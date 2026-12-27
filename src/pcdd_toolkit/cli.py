@@ -21,7 +21,7 @@ COMMIT_SKILLS = LEGACY_SKILLS + ('pcdd-commit', 'pcdd-commit-review')
 SKILLS = COMMIT_SKILLS + ('pcdd-specs',)
 VERSION_SKILLS = {'0.1.0': LEGACY_SKILLS, '0.2.0': LEGACY_SKILLS,
                   **{version: COMMIT_SKILLS for version in ('0.3.0', '0.4.0', '0.5.0', '0.6.0', '0.6.1', '0.7.0')},
-                  '0.8.0': SKILLS, '0.8.1': SKILLS, '0.8.2': SKILLS,
+                  '0.8.0': SKILLS, '0.8.1': SKILLS, '0.8.2': SKILLS, '0.9.0': SKILLS,
                   VERSION: SKILLS}
 CODEX_CLAUDE_ONLY = {'0.1.0', '0.2.0', '0.3.0'}
 ADAPTER_FOLDERS = {'codex': '.agents', 'claude': '.claude', 'antigravity': '.agents'}
@@ -461,7 +461,7 @@ def announce_log(ui, path):
 def run_project(args, ui):
     project = Project(args.project)
     readonly = (getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
-                or (args.command == 'review' and args.note is None))
+                or (args.command in ('review', 'tests') and args.note is None))
     # Answers remembered by an earlier command in the same process, as in tests, do not carry over.
     checks.MEMO.clear()
     checks.remember = readonly
@@ -536,6 +536,10 @@ def run_project(args, ui):
             report['review_due'] = (None if report['level'] is None or report['review']['state'] == 'clean' else
                                     report['level'] != 'low' and report['review']['state'] != 'passed')
             return report
+        elif args.command == 'tests':
+            from .budget import allow, budget_state
+            config = settings(project)
+            return budget_state(project.root, config) if args.note is None else allow(project.root, config, args.note)
         elif args.command == 'review':
             project.pending()
             installation(project)

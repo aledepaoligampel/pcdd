@@ -4,6 +4,7 @@ Estado global de los changes. Las tareas de cada change se mantienen en su docum
 
 | Change | Alcance | Estado |
 |---|---|---|
+| test-budget | Regla más estricta sobre qué tests agregar y límite opcional por proyecto: `pcdd gate` frena un change con muchas más líneas de test que de código, y `pcdd tests` lo mide | Implementado en 0.10.0; en 32 sesiones, la mediana de líneas de test baja 31 % (el total, 14 %) con los mismos controles ocultos y 1 punto menos de errores inyectados detectados; en 4 sesiones con un límite ajustado, ningún agente lo esquivó; sin medir en un proyecto grande; aceptación por uso pendiente |
 | review-hard-case | Una frase para `pcdd-review`: provocar la falla que se sospecha al leer, en vez de anotarla como no verificada | Implementado en 0.9.0; un defecto que ninguna de 8 revisiones informaba sale en 7 de 8, sin falsas alarmas en 8 sesiones sobre 2 cambios sanos y con 24 % más tokens de salida; medido con el mismo caso que motivó la frase; aceptación por uso pendiente |
 | review-reach | Tres puntos candidatos para `pcdd-review`: usos fuera del diff, límites y carga esperada | Medido y frenado en la primera etapa: la revisión actual encontró 24 de 24 defectos plantados en un proyecto chico, sin margen para mostrar una mejora; la skill no cambia |
 | smallest-solution | Dos reglas candidatas para el núcleo: elegir la solución más chica y no aflojar un control para que pase | Medido y descartado: 48 sesiones, 11 % menos líneas en pedidos abiertos (se pedía 15 %) y ningún control aflojado con o sin la regla; el núcleo no cambia |
