@@ -1,0 +1,135 @@
+name: build
+
+# Tests, wheels and programs for each platform, and the installer against them.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, tag: --compatibility manylinux2014 musllinux_1_1 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, tag: --compatibility manylinux2014 musllinux_1_1 }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET" && rustup default stable
+      - name: Run tests
+        run: cargo test --release --locked --target "$TARGET"
+      - run: python -m pip install maturin==1.17.1
+      - run: maturin build --release --locked --target "$TARGET" --out dist ${{ matrix.tag }}
+      - name: Build the source package
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: maturin sdist --out dist
+      - name: Pack the program and its SHA-256
+        run: |
+          mkdir release
+          program=pcdd; [ "$RUNNER_OS" != Windows ] || program=pcdd.exe
+          tar -czf "release/pcdd-$TARGET.tar.gz" -C "target/$TARGET/release" "$program"
+          cd release
+          sum=$(sha256sum "pcdd-$TARGET.tar.gz" 2>/dev/null || shasum -a 256 "pcdd-$TARGET.tar.gz")
+          printf '%s\n' "$sum" > "pcdd-$TARGET.tar.gz.sha256"
+      - name: Use the wheel in a new project
+        run: |
+          python -m venv "$RUNNER_TEMP/smoke"
+          bin="$RUNNER_TEMP/smoke/bin"; [ "$RUNNER_OS" != Windows ] || bin="$RUNNER_TEMP/smoke/Scripts"
+          "$bin/pip" install dist/*.whl
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          test "$("$bin/pcdd" --version | tr -d '\r')" = "$version"
+          mkdir "$RUNNER_TEMP/project" && cd "$RUNNER_TEMP/project"
+          git init -q
+          "$bin/pcdd" --lang en init
+          "$bin/pcdd" --lang en doctor
+          test "$(tr -cd '\r' < .pcdd/core.md | wc -c)" -eq 0 # The same file on every platform.
+          printf '{"schema": 1, "gate": ["git --version"], "database_gate": []}' > .pcdd/config.json
+          "$bin/pcdd" --lang en gate
+          # Each failure replaces the log of the one before, and says why.
+          for word in one two; do
+            printf '{"schema": 1, "gate": ["echo %s&& exit 1"], "database_gate": []}' "$word" > .pcdd/config.json
+            if CI= "$bin/pcdd" --lang en gate > shown.txt; then exit 1; fi
+            grep "$word" shown.txt && grep "$word" .git/pcdd-gate.log
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.target }}
+          path: release/
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: built/
+          merge-multiple: true
+      - name: Install from a clean home, without uv or Python
+        run: |
+          export PCDD_DOWNLOAD_URL="file://$PWD/built"
+          export HOME="$(mktemp -d)"
+          export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+          unset XDG_BIN_HOME XDG_DATA_HOME UV_INSTALL_DIR
+          for tool in uv pcdd; do
+            if command -v "$tool"; then echo "$tool is already on PATH"; exit 1; fi
+          done
+          sh site/install.sh
+          echo "--- second run (idempotent)"
+          sh site/install.sh
+          bin="$HOME/.local/bin"
+          test "$(ls -A "$bin")" = pcdd
+          mkdir "$HOME/project" && cd "$HOME/project"
+          git init -q
+          "$bin/pcdd" --lang en init
+          "$bin/pcdd" --lang en doctor
+      - name: Refuse a download that was changed
+        run: |
+          mkdir changed && cp built/pcdd-* changed/
+          for file in changed/*.tar.gz; do echo x >> "$file"; done
+          export HOME="$(mktemp -d)"
+          if PCDD_DOWNLOAD_URL="file://$PWD/changed" sh site/install.sh; then exit 1; fi
+          test ! -e "$HOME/.local/bin/pcdd"
+      - name: Upgrade the Python version that uv installed
+        run: |
+          export UV_FIND_LINKS="$PWD/built"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install -q uv
+          export HOME="$(mktemp -d)"
+          unset XDG_BIN_HOME XDG_DATA_HOME
+          export PATH="$RUNNER_TEMP/uv/bin:$HOME/.local/bin:$PATH"
+          uv tool install pcdd==0.9.0
+          test "$(pcdd --version)" = 0.9.0
+          sh site/install.sh
+          test "$(pcdd --version)" = "$version"
+          test -L "$HOME/.local/bin/pcdd"

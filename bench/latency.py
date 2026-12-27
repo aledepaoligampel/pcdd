@@ -33,8 +33,7 @@ with tempfile.TemporaryDirectory(prefix='pcdd-latency-') as folder:
     project = Project(Path(folder) / 'large', *SIZES['large'])
     project.prime()
     for name, command in commands.items():  # Each version keeps its own gate receipt.
-        if command[0].endswith('python3'):
-            run(project, command, 'gate')
+        run(project, command, 'gate')
     out = {}
     for case in CASES:
         samples = {name: [] for name in commands}

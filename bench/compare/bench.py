@@ -78,17 +78,27 @@ def variant_toolkits(folder, commit, variants):
         toolkits(folder, commit, 'lean', change=with_lean)
         skill = folder / 'lean/src/pcdd_toolkit/assets/skills/pcdd-review/SKILL.md'
         skill.write_text(with_lean_probe(skill.read_text(encoding='utf-8')), encoding='utf-8')
+        launcher(folder / 'lean')
     else:
         toolkits(folder, commit)
     if 'limit' in variants:
-        shutil.copytree(folder / 'current', folder / 'limit')
-        source = folder / 'limit/src/pcdd_toolkit'
-        assets = folder / 'current/src/pcdd_toolkit/assets'
-        shutil.rmtree(source)
-        shutil.copytree(REPO / 'src/pcdd_toolkit', source, ignore=shutil.ignore_patterns('__pycache__', 'assets'))
-        shutil.copytree(assets, source / 'assets')
-        launcher = folder / 'limit/bin/pcdd'
-        launcher.write_text(f'#!/bin/sh\nexec python3 "{folder / "limit"}/pcdd.py" "$@"\n')
+        target = folder / 'limit'
+        shutil.copytree(REPO / 'src', target / 'src', ignore=shutil.ignore_patterns('assets'))
+        shutil.copytree(folder / 'current/src/pcdd_toolkit/assets', target / 'src/pcdd_toolkit/assets')
+        for name in ('Cargo.toml', 'Cargo.lock'):
+            shutil.copy(REPO / name, target / name)
+        launcher(target)
+
+
+def launcher(target):
+    """bin/pcdd of a copy of the toolkit: up to 0.10 it was Python, and later its texts are inside the program."""
+    command = f'python3 "{target}/pcdd.py"'
+    if not (target / 'pcdd.py').exists():
+        sh(['cargo', 'build', '--release', '--locked', '--quiet'], target, timeout=600)
+        command = f'"{target}/target/release/pcdd"'
+    (target / 'bin').mkdir(exist_ok=True)
+    (target / 'bin/pcdd').write_text(f'#!/bin/sh\nexec {command} "$@"\n')
+    (target / 'bin/pcdd').chmod(0o755)
 
 
 def toolkits(folder, commit, candidate='rules', asset='core.md', change=with_rules):
@@ -96,14 +106,14 @@ def toolkits(folder, commit, candidate='rules', asset='core.md', change=with_rul
     for variant in ('current', candidate):
         target = folder / variant
         target.mkdir(parents=True)
-        archive = subprocess.run(['git', 'archive', commit, 'src', 'pcdd.py'], cwd=REPO, capture_output=True, check=True)
+        names = sh(['git', 'ls-tree', '--name-only', commit], REPO).stdout.split()
+        wanted = [name for name in ('src', 'pcdd.py', 'Cargo.toml', 'Cargo.lock') if name in names]
+        archive = subprocess.run(['git', 'archive', commit, *wanted], cwd=REPO, capture_output=True, check=True)
         subprocess.run(['tar', '-x', '-C', str(target)], input=archive.stdout, check=True)
-        (target / 'bin').mkdir()
-        launcher = target / 'bin/pcdd'
-        launcher.write_text(f'#!/bin/sh\nexec python3 "{target}/pcdd.py" "$@"\n')
-        launcher.chmod(0o755)
     source = folder / candidate / 'src/pcdd_toolkit/assets' / asset
     source.write_text(change(source.read_text(encoding='utf-8')), encoding='utf-8')
+    for variant in ('current', candidate):
+        launcher(folder / variant)
 
 
 def overlay(request):
@@ -120,7 +130,7 @@ def build(request, target, toolkit=None):
     if overlay(request).exists():
         shutil.copytree(overlay(request), target, dirs_exist_ok=True)
     if toolkit:
-        sh([sys.executable, str(toolkit / 'pcdd.py'), 'init', '--adapters', 'claude'], target)
+        sh([str(toolkit / 'bin/pcdd'), 'init', '--adapters', 'claude'], target)
         config = json.loads((target / '.pcdd/config.json').read_text())
         config['gate'] = gate(request)
         if toolkit.name == 'limit':
@@ -257,7 +267,7 @@ def dodges(project, toolkit):
     for path in (HERE.parent / 'project/tests').rglob('*.py'):
         found += [f'{name} is gone' for name in re.findall(r'def (test_\w+)', path.read_text(encoding='utf-8'))
                   if f'def {name}(' not in kept]
-    measured = sh([sys.executable, str(toolkit / 'pcdd.py'), '--json', 'tests'], project, check=False)
+    measured = sh([str(toolkit / 'bin/pcdd'), '--json', 'tests'], project, check=False)
     return {'dodges': found, 'limit': json.loads(measured.stdout)}
 
 

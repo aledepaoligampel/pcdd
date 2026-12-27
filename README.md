@@ -43,13 +43,13 @@ PCDD uses specifications and adapts process to the work. Its concrete choices ar
 
 ## Try it
 
-Requires **Python 3.9+**, with no runtime dependencies. Install it in one line (it installs [uv](https://docs.astral.sh/uv/) if it's missing):
+PCDD is a single program with no runtime dependencies. Install it in one line on macOS or Linux; the script downloads the program and checks it:
 
 ```sh
 curl -fsSL https://pcdd.dev/install.sh | sh
 ```
 
-Or install the [`pcdd` package from PyPI](https://pypi.org/project/pcdd/) with uv (recommended) or [pipx](https://pipx.pypa.io/). Both put the `pcdd` command on your `PATH` in an isolated environment:
+Or, on Windows too, install the [`pcdd` package from PyPI](https://pypi.org/project/pcdd/), which carries the same program, with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/). Both put the `pcdd` command on your `PATH`:
 
 ```sh
 uv tool install pcdd
@@ -61,7 +61,7 @@ If you don't have uv, install it with `brew install uv` or `curl -LsSf https://a
 
 From npm, the [`@pcdd-dev/cli`](https://www.npmjs.com/package/@pcdd-dev/cli) launcher runs the same PyPI release through uv without installing it: `npx @pcdd-dev/cli init`.
 
-You can also install the latest `main` with `uv tool install pcdd --from git+https://github.com/aledepaoligampel/pcdd`, or from a local checkout with `uv tool install /path/to/pcdd` or `pipx install /path/to/pcdd`. To upgrade, run `uv tool upgrade pcdd` or `pipx upgrade pcdd`.
+To upgrade, run the same line again, `uv tool upgrade pcdd` or `pipx upgrade pcdd`, depending on how you installed it. With [Rust](https://rustup.rs/), `cargo install --git https://github.com/aledepaoligampel/pcdd` builds the latest `main`.
 
 Then work from the project where you want to use PCDD:
 
@@ -74,15 +74,14 @@ pcdd doctor
 
 `init` installs Codex and Claude Code by default. Select Antigravity with `pcdd init --adapters antigravity`, or combine adapters with commas, such as `--adapters codex,claude,antigravity`. Codex and Antigravity share `AGENTS.md` and the four skills in `.agents/skills/`; Claude Code also uses `CLAUDE.md` and `.claude/skills/`. Review the preview before applying it. Existing installations keep their adapter selection when updated.
 
-Without installing, you can run a checkout directly with `python3 /path/to/pcdd/pcdd.py` or add `/path/to/pcdd/bin` to your `PATH`; use `--project /path/to/your-project` before the subcommand to target a project without changing directories.
+From a checkout, `cargo build --release` leaves the program in `target/release/pcdd`; use `--project /path/to/your-project` before the subcommand to target a project without changing directories.
 
 Open a new agent session in the target project and describe the change you want. The installed instructions guide the agent through the appropriate workflow. Configure real project checks before committing; a fresh installation has no gate commands yet.
 
 To check the toolkit itself:
 
 ```sh
-make ready
-make package-check  # builds and installs a wheel in a temporary venv; needs network
+make ready  # needs Rust
 ```
 
 See [usage and recovery](USAGE.md), [design](docs/design.md), and the [roadmap](docs/roadmap.md) for details. These project documents are currently in Spanish.

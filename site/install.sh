@@ -3,8 +3,8 @@
 #
 #   curl -fsSL https://pcdd.dev/install.sh | sh
 #
-# Installs uv (https://docs.astral.sh/uv/) with its official installer if it is
-# missing, then installs or upgrades `pcdd` from PyPI as a uv tool.
+# Downloads the program for this system from the latest GitHub release, checks its
+# SHA-256 and puts it in ~/.local/bin. A copy installed with uv is upgraded with uv.
 # Source: https://github.com/aledepaoligampel/pcdd/blob/main/site/install.sh
 set -eu
 
@@ -30,37 +30,94 @@ find_uv() {
   return 1
 }
 
-install_uv() {
-  url=https://astral.sh/uv/install.sh
-  say "uv not found; installing it from $url"
-  if command -v curl >/dev/null 2>&1; then
-    installer=$(curl -LsSf "$url") || fail "could not download $url"
-  elif command -v wget >/dev/null 2>&1; then
-    installer=$(wget -qO- "$url") || fail "could not download $url"
-  else
-    fail "curl or wget is required to install uv"
+platform() {
+  system=$(uname -s)
+  machine=$(uname -m)
+  # A shell that runs under Rosetta says x86_64 on an Apple Silicon Mac.
+  if [ "$system" = Darwin ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
+    machine=arm64
   fi
-  printf '%s\n' "$installer" | sh || fail "the uv installer failed"
+  case "$machine" in
+    arm64 | aarch64) machine=aarch64 ;;
+    x86_64 | amd64) machine=x86_64 ;;
+    *) fail "there is no program for $system $machine; with Rust, build it: https://github.com/aledepaoligampel/pcdd" ;;
+  esac
+  case "$system" in
+    Darwin) printf '%s\n' "$machine-apple-darwin" ;;
+    Linux) printf '%s\n' "$machine-unknown-linux-musl" ;;
+    *) fail "this script is for macOS and Linux; on Windows run: uv tool install pcdd" ;;
+  esac
+}
+
+download() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL -o "$2" "$1" || fail "could not download $1"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$2" "$1" || fail "could not download $1"
+  else
+    fail "curl or wget is required"
+  fi
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d ' ' -f 1
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+  else
+    fail "sha256sum or shasum is required to check the download"
+  fi
+}
+
+install_program() {
+  tool="$bin_dir/pcdd"
+  # A link belongs to another installer, such as pipx: replacing it would leave two copies.
+  if [ -L "$tool" ]; then
+    fail "$tool was installed by another tool; upgrade it there, for example: pipx upgrade pcdd"
+  fi
+  [ ! -d "$tool" ] || fail "$tool is a folder"
+  target=$(platform)
+  name="pcdd-$target.tar.gz"
+  temporary=$(mktemp -d)
+  staged=
+  trap 'rm -rf "$temporary"; [ -z "$staged" ] || rm -f "$staged"' EXIT
+  trap 'exit 1' HUP INT TERM
+  say "downloading $name"
+  download "$base/$name" "$temporary/$name"
+  download "$base/$name.sha256" "$temporary/$name.sha256"
+  expected=$(cut -d ' ' -f 1 "$temporary/$name.sha256")
+  actual=$(sha256 "$temporary/$name")
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "the SHA-256 of $name does not match; nothing was installed"
+  tar -xzf "$temporary/$name" -C "$temporary" pcdd
+  mkdir -p "$bin_dir"
+  # Written next to its place and then renamed, so a failure never leaves half a program.
+  staged=$(mktemp "$bin_dir/.pcdd-XXXXXX")
+  cat "$temporary/pcdd" >"$staged"
+  chmod 755 "$staged"
+  "$staged" --version >/dev/null || fail "the program does not run on this system; nothing was installed"
+  mv -f "$staged" "$tool"
+  staged=
 }
 
 main() {
   : "${HOME:?HOME must be set}"
-  if ! uv=$(find_uv); then
-    install_uv
-    uv=$(find_uv) || fail "uv was installed but could not be found; open a new terminal and run: uv tool install pcdd"
+  base="${PCDD_DOWNLOAD_URL:-https://github.com/aledepaoligampel/pcdd/releases/latest/download}"
+  bin_dir="${XDG_BIN_HOME:-$HOME/.local/bin}"
+
+  if uv=$(find_uv) && "$uv" tool list 2>/dev/null | grep -q '^pcdd '; then
+    say "pcdd was installed with uv; upgrading it with $uv"
+    "$uv" tool install --upgrade pcdd
+    bin_dir=$("$uv" tool dir --bin)
+    tool="$bin_dir/pcdd"
+  else
+    install_program
   fi
-
-  say "installing pcdd with $uv"
-  "$uv" tool install --upgrade pcdd
-
-  bin_dir=$("$uv" tool dir --bin 2>/dev/null || true)
-  tool="$bin_dir/pcdd"
-  [ -n "$bin_dir" ] && [ -x "$tool" ] || fail "pcdd did not install correctly"
-  say "done: $("$tool" --version 2>/dev/null || echo installed)"
+  say "done: $("$tool" --version)"
 
   found=$(command -v pcdd 2>/dev/null || true)
   if [ -z "$found" ]; then
-    say "$bin_dir is not on your PATH yet. Run: $uv tool update-shell  (then open a new terminal)"
+    say "$bin_dir is not on your PATH yet. Add this line to your shell profile and open a new terminal:"
+    say "  export PATH=\"$bin_dir:\$PATH\""
   elif [ "$found" != "$tool" ]; then
     say "warning: another pcdd at $found comes first on your PATH; remove it or put $bin_dir first"
   else

@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
 
 [project]
 name = "pcdd"
@@ -14,20 +14,12 @@ authors = [{ name = "aledepaoligampel" }]
 dependencies = []
 classifiers = [
     "Environment :: Console",
-    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
 ]
 
 [project.urls]
 Repository = "https://github.com/aledepaoligampel/pcdd"
 
-[project.scripts]
-pcdd = "pcdd_toolkit.cli:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-pcdd_toolkit = ["assets/*.md", "assets/skills/*/SKILL.md", "locales/*.json"]
-
-[tool.setuptools.dynamic]
-version = { attr = "pcdd_toolkit.__version__" }
+# The wheel only carries the program, so uv and pipx can install it. There is no Python in it.
+[tool.maturin]
+bindings = "bin"

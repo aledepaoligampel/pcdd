@@ -1,16 +1,16 @@
 # Uso local de PCDD v0.8
 
-Requiere Python 3.9 o posterior. Sin dependencias de runtime ni servicios. Publicado en PyPI como [`pcdd`](https://pypi.org/project/pcdd/). Licencia MIT.
+Es un solo programa, sin dependencias de runtime ni servicios. Publicado en PyPI como [`pcdd`](https://pypi.org/project/pcdd/). Licencia MIT.
 
 ## Instalar el comando
 
-En una línea (instala [uv](https://docs.astral.sh/uv/) si falta):
+En una línea, en macOS o Linux (descarga el programa y lo verifica; si `pcdd` ya estaba instalado con uv, lo actualiza con uv):
 
 ```sh
 curl -fsSL https://pcdd.dev/install.sh | sh
 ```
 
-O con uv (recomendado) o [pipx](https://pipx.pypa.io/), que instalan `pcdd` en un entorno aislado y lo agregan al `PATH`:
+O con [uv](https://docs.astral.sh/uv/) o [pipx](https://pipx.pypa.io/), también en Windows, que instalan el mismo programa desde PyPI y lo agregan al `PATH`:
 
 ```sh
 uv tool install pcdd
@@ -18,26 +18,19 @@ uv tool install pcdd
 pipx install pcdd
 ```
 
-Si no tenés uv: `brew install uv` o `curl -LsSf https://astral.sh/uv/install.sh | sh` ([otras opciones](https://docs.astral.sh/uv/getting-started/installation/)). Para pipx: `brew install pipx && pipx ensurepath`. Abrí una terminal nueva para que `pcdd` quede en el `PATH`. Desde npm, el lanzador [`@pcdd-dev/cli`](https://www.npmjs.com/package/@pcdd-dev/cli) ejecuta la misma versión de PyPI con uv, sin instalarla: `npx @pcdd-dev/cli init`. Para la versión de `main`: `uv tool install pcdd --from git+https://github.com/aledepaoligampel/pcdd`. Desde un checkout local: `uv tool install /path/to/pcdd` o `pipx install /path/to/pcdd`. Para actualizar: `uv tool upgrade pcdd` o `pipx upgrade pcdd`. Después, desde el proyecto: `pcdd init --dry-run`, `pcdd init` y `pcdd doctor`.
+Si no tenés uv: `brew install uv` o `curl -LsSf https://astral.sh/uv/install.sh | sh` ([otras opciones](https://docs.astral.sh/uv/getting-started/installation/)). Para pipx: `brew install pipx && pipx ensurepath`. Abrí una terminal nueva para que `pcdd` quede en el `PATH`. Desde npm, el lanzador [`@pcdd-dev/cli`](https://www.npmjs.com/package/@pcdd-dev/cli) ejecuta la misma versión de PyPI con uv, sin instalarla: `npx @pcdd-dev/cli init`. Para la versión de `main`, con [Rust](https://rustup.rs/): `cargo install --git https://github.com/aledepaoligampel/pcdd`. Para actualizar: la misma línea del instalador, `uv tool upgrade pcdd` o `pipx upgrade pcdd`, según cómo lo instalaste. Después, desde el proyecto: `pcdd init --dry-run`, `pcdd init` y `pcdd doctor`.
 
 ## Ejecutar sin instalar
 
-Desde un proyecto existente:
+Desde un checkout, con Rust, para usar `pcdd` durante la sesión de terminal:
 
 ```sh
-python3 /path/to/pcdd/pcdd.py init --dry-run
-python3 /path/to/pcdd/pcdd.py init
-python3 /path/to/pcdd/pcdd.py doctor
-```
-
-Para usar `pcdd` durante la sesión de terminal:
-
-```sh
-export PATH="/path/to/pcdd/bin:$PATH"
+cargo build --release
+export PATH="/path/to/pcdd/target/release:$PATH"
 pcdd --version
 ```
 
-Esto no modifica tu configuración global. Alternativamente usar siempre `python3 /ruta/pcdd.py`. `--project /ruta/destino` va antes del subcomando; por defecto se usa el directorio actual.
+Esto no modifica tu configuración global. `--project /ruta/destino` va antes del subcomando; por defecto se usa el directorio actual.
 
 ## Instalación
 
@@ -304,7 +297,7 @@ pcdd status primera-feature --json
 
 Desde la v0.8.2 el JSON sale compacto, sin espacios después de `,` y `:`, con el mismo esquema: lo que lo lee con un parser no nota la diferencia, y ocupa cerca de un 19 % menos de tokens. Las claves y mensajes de error de máquina permanecen en inglés e independientes del idioma. Errores JSON se escriben en stdout como un único objeto `error` (code/message), con exit code no cero y sin texto adicional en stderr. Help y version también tienen envoltorio JSON al usar --json; el contenido de help está traducido. `acceptance` en status usa el código `requires_user_confirmation`. Los resultados de init/update se emiten solo cuando terminó la operación; una falla no produce un informe de éxito previo.
 
-Se mantiene el esquema 1. La v0.10.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.7.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cinco skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
+Se mantiene el esquema 1. La v0.11.0 reconoce el inventario de dos skills de v0.1.0/v0.2.0 y el de cuatro de v0.3.0 a v0.7.0 (incluido Antigravity desde v0.4.0); actualiza al inventario vigente de cinco skills al ejecutar `update` (también al repetir `init`). `pcdd update --dry-run` muestra los archivos nuevos sin escribir. Si ya existe un archivo no administrado en el destino de un skill nuevo, la operación se rechaza sin sobrescribirlo, incluso si su contenido coincide. `rollback` restaura el inventario anterior y retira los skills agregados, siempre que no hayan recibido modificaciones posteriores. No uses un ejecutable anterior sobre la instalación ampliada: para volver, ejecutá primero `rollback` con el CLI nuevo. Actualizar el ejecutable no modifica por sí solo proyectos anteriores.
 
 ## Empezar sin un prompt especial
 
@@ -341,18 +334,17 @@ Este repositorio tiene PCDD instalado para Codex y Claude. Abrí una sesión nue
 Usá el ejecutable de este checkout para no depender de otra versión en PATH:
 
 ```sh
-python3 pcdd.py doctor
-python3 pcdd.py --json status self-hosting
+cargo run -q --release -- doctor
+cargo run -q --release -- --json status self-hosting
 ```
 
-Las fuentes distribuibles viven en `src/pcdd_toolkit/assets/`; el código del CLI, en `src/pcdd_toolkit/`, y `pcdd.py` es solo el lanzador del checkout. Las copias de `.pcdd/core.md`, `.agents/skills/` y `.claude/skills/` son archivos administrados: no se editan a mano. Durante un cambio de instrucciones se trabaja sobre las fuentes conservando la versión instalada. Después de validar el cambio, actualizar explícitamente esta instalación dentro del alcance autorizado:
+Las fuentes distribuibles viven en `src/pcdd_toolkit/assets/`; el código del CLI, en `src/*.rs`. El programa lleva los assets adentro: hay que compilarlo de nuevo para que `update` los use, y `cargo run` lo hace solo. Las copias de `.pcdd/core.md`, `.agents/skills/` y `.claude/skills/` son archivos administrados: no se editan a mano. Durante un cambio de instrucciones se trabaja sobre las fuentes conservando la versión instalada. Después de validar el cambio, actualizar explícitamente esta instalación dentro del alcance autorizado:
 
 ```sh
 make ready
-make package-check   # opcional; construye e instala un wheel en un venv temporal, requiere red
-python3 pcdd.py update --dry-run
-python3 pcdd.py update
-python3 pcdd.py doctor
+cargo run -q --release -- update --dry-run
+cargo run -q --release -- update
+cargo run -q --release -- doctor
 ```
 
 Abrí otra sesión para cargar los skills actualizados. `doctor` comprueba la instalación contra su manifiesto, no que coincida con fuentes todavía en desarrollo; el preview de `update` muestra esa diferencia. No hay autoactualización ni un enlace que cambie silenciosamente las instrucciones mientras se desarrolla.
@@ -364,9 +356,9 @@ Los changes existentes conservan sus citas y evidencia. Los locks, journals y te
 En una carpeta descartable, ejecutar desde el checkout:
 
 ```sh
-python3 pcdd.py --project /path/to/test-project init --adapters antigravity --dry-run
-python3 pcdd.py --project /path/to/test-project init --adapters antigravity
-python3 pcdd.py --project /path/to/test-project doctor
+cargo run -q --release -- --project /path/to/test-project init --adapters antigravity --dry-run
+cargo run -q --release -- --project /path/to/test-project init --adapters antigravity
+cargo run -q --release -- --project /path/to/test-project doctor
 ```
 
 La carpeta debe existir. El preview no escribe. Una operación que aplica cambios puede dejar la carpeta `.pcdd/` vacía al adquirir y retirar el lock aunque después rechace un conflicto; eso no implica que se hayan instalado archivos ni se hayan sobrescrito archivos del cliente. Abrir una sesión nueva de Antigravity allí y pedir: «Sin modificar archivos, identificá las instrucciones y skills de este proyecto y explicá cómo retomarías un change y qué necesitás antes de hacer un commit de alto riesgo». Verificar descubrimiento de las cuatro skills, lectura del núcleo y distinción entre tareas completas y aceptación humana. La prueba automática del CLI no garantiza el cumplimiento de instrucciones por el agente. Para un commit de alto riesgo, el entorno debe ofrecer revisor y verificador independientes; de lo contrario, PCDD indica detener ese paso.

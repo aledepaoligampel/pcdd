@@ -1,0 +1,330 @@
+{
+ "lang": "es",
+ "path": "/es/",
+ "other_path": "/",
+ "other_lang": "en",
+ "other_name": "English",
+ "title": "PCDD — Programá con agentes de IA sin perder el hilo",
+ "description": "PCDD le da a cada cambio el proceso justo: una spec cuando importa, un registro que sobrevive a la sesión y una línea de llegada que aprobás vos. Funciona con Codex, Claude Code y Antigravity.",
+ "skip": "Ir al contenido",
+ "home": "pcdd, inicio",
+ "nav": [
+  "Por qué",
+  "Cómo funciona",
+  "Empezar",
+  "Comparación"
+ ],
+ "star_label": "Star a PCDD en GitHub",
+ "badge": "Código abierto · MIT · Codex, Claude Code, Antigravity",
+ "acro_extra": "<small> · desarrollo progresivo guiado por cambios</small>",
+ "h1": [
+  "Programá con IA.",
+  "Sin perder",
+  "el hilo."
+ ],
+ "sub": "PCDD le da a cada cambio <em>el proceso justo</em>: una spec cuando importa, un registro que sobrevive a la sesión y una línea de llegada que aprobás vos.",
+ "copy": "Copiar",
+ "copied": "Copiado",
+ "copy_label": "Copiar el comando de instalación",
+ "alt_lead": "o",
+ "alt": [
+  "uv tool install pcdd",
+  "pipx install pcdd",
+  "npx @pcdd-dev/cli",
+  "Un solo programa, sin dependencias"
+ ],
+ "term_label": "Sesión de la CLI de PCDD",
+ "term_dir": "~/tu-proyecto",
+ "term": [
+  [
+   "cmd",
+   "pcdd init"
+  ],
+  [
+   "dim",
+   "  ›_ pcdd · cada cambio, el proceso justo."
+  ],
+  [
+   "ok",
+   "PCDD está listo."
+  ],
+  [
+   "dim",
+   "  Crear  .pcdd/core.md"
+  ],
+  [
+   "dim",
+   "  Crear  AGENTS.md"
+  ],
+  [
+   "dim",
+   "  Crear  CLAUDE.md"
+  ],
+  [
+   "out",
+   "Tu contenido propio se conserva."
+  ],
+  [
+   "gap",
+   ""
+  ],
+  [
+   "cmd",
+   "pcdd new rate-limit"
+  ],
+  [
+   "ok",
+   "Change creado: pcdd/changes/rate-limit.md"
+  ],
+  [
+   "out",
+   "Definí las specs antes de implementar."
+  ],
+  [
+   "gap",
+   ""
+  ],
+  [
+   "cmd",
+   "pcdd status rate-limit"
+  ],
+  [
+   "ok",
+   "2/3 tareas completadas"
+  ]
+ ],
+ "works": "Funciona con tu agente",
+ "works_note": "Otros agentes que leen <code>AGENTS.md</code> pueden seguir el núcleo; todavía sin probar.",
+ "p_eyebrow": "El problema",
+ "p_h2": "Programar con IA falla de dos formas opuestas.",
+ "p_lead": "La mayoría oscila entre las dos. Un arreglo chico recibe una spec de diez páginas; la migración riesgosa siguiente, un prompt y una plegaria.",
+ "p_cards": [
+  [
+   "Poco proceso",
+   "Rápido hoy. Perdido mañana.",
+   false,
+   [
+    "Una sesión nueva olvida qué se decidió y por qué.",
+    "«Listo» significa que compila, no que funciona.",
+    "Un cambio riesgoso recibe el mismo trato que un typo."
+   ]
+  ],
+  [
+   "Demasiado proceso",
+   "Seguro en papel. Salteado en la práctica.",
+   false,
+   [
+    "Una spec completa para un arreglo de una línea.",
+    "La ceremonia consume contexto, tokens y paciencia.",
+    "Entonces se deja de seguir, incluso cuando importa."
+   ]
+  ],
+  [
+   "PCDD",
+   "Proceso proporcional al riesgo.",
+   true,
+   [
+    "Lo chico y claro avanza directo.",
+    "Lo sustancial lleva specs aprobadas y un registro.",
+    "Lo riesgoso lleva revisión independiente antes del commit."
+   ]
+  ]
+ ],
+ "m_eyebrow": "Por qué importa",
+ "m_h2": "Jueves a la mañana.<br>Sesión nueva.",
+ "m_lead": "Empezaste una feature el lunes. Mismo pedido, mismo agente: lo único que cambia es lo que puede leer.",
+ "m_without": "Sin PCDD",
+ "m_with": "Con PCDD",
+ "m_q1": "Sigamos con el rate limiting.",
+ "m_q2": "¿Está terminado?",
+ "m_bad1": "¡Claro! ¿Me recordás qué enfoque acordamos y qué está hecho?",
+ "m_bad2": "¡Sí, listo! La feature está implementada.",
+ "m_bad_v": "Volvés a explicar. El bug aparece después.",
+ "m_good1": "Retomo <span class=\"acc\">rate-limit</span>: 2/3 tareas hechas, tests en verde. Próximo paso: probás el bloqueo después de 5 intentos.",
+ "m_good2": "Pasó el gate (<code>make ready</code>). Está terminado cuando vos lo aceptes; te explico cómo probarlo.",
+ "m_good_v": "Lee el registro. Vos decidís cuándo está listo.",
+ "h_eyebrow": "Cómo funciona",
+ "h_h2": "Elegí un cambio. Mirá cómo se ajusta el proceso.",
+ "h_lead": "El agente evalúa el riesgo por lo que el cambio toca, no por la cantidad de líneas. El tamaño solo nunca decide.",
+ "group": "Cambio de ejemplo",
+ "risk_h": "## Riesgo",
+ "nodes": [
+  "Leer contexto",
+  "Specs aprobadas",
+  "Tareas",
+  "Implementar",
+  "Checks",
+  "Evidencia",
+  "Revisión independiente",
+  "Tu aceptación"
+ ],
+ "levels": [
+  [
+   "chico",
+   "Corregir un typo en la documentación",
+   "Directo.",
+   "Bien entendido y acotado. El agente lee el contexto justo, hace el cambio y corre los checks. El diff es el registro: sin documento de cambio, sin ceremonia.",
+   "Risk: none",
+   "Registro: el diff"
+  ],
+  [
+   "sustancial",
+   "Agregar rate limiting al login",
+   "Definí, después construí.",
+   "El agente propone specs verificables y espera tu aprobación. Tareas, resultados de tests y el próximo paso se escriben en pcdd/changes/rate-limit.md, así cualquier sesión puede retomarlo.",
+   "Risk: item 2 (seguridad)",
+   "Registro: pcdd/changes/rate-limit.md"
+  ],
+  [
+   "alto riesgo",
+   "Migrar la autenticación a otro proveedor",
+   "Revisión antes del commit.",
+   "Hay efectos irreversibles y seguridad en juego. Después de pasar los checks, una revisión independiente verifica el trabajo y vos aprobás a partir de un resumen que se entiende.",
+   "Risk: items 1, 2, 3 (datos, seguridad, contratos)",
+   "Registro: change + revisión independiente"
+  ]
+ ],
+ "c_eyebrow": "Continuidad",
+ "c_h2": "Cerrá la notebook.<br>El contexto queda.",
+ "c_lead": "Cada cambio sustancial vive en un archivo Markdown en tu repo: specs, tareas, evidencia y el próximo paso exacto. Una sesión nueva, o incluso otro agente, lee eso y no todo tu historial.",
+ "c_small": "Contexto inicial chico. Las skills se cargan solo cuando hacen falta. Sin servicio de memoria externo.",
+ "c_s1": "Sesión 1 · Codex",
+ "c_s2": "Sesión 2 · Claude Code",
+ "c_doc_label": "Ejemplo de registro de cambio",
+ "c_tasks": "2/3 tareas",
+ "c_doc": [
+  "S1 — Limitar intentos de login por IP. <span class=\"acc\">Aprobada.</span>",
+  "T1 (S1) Escribir el test que falla",
+  "T2 (S1) Implementar el limitador",
+  "T3 (S1) Verificar y aceptar",
+  "Next step: el usuario prueba el bloqueo tras 5 intentos."
+ ],
+ "s_eyebrow": "Empezar",
+ "s_h2": "Tres pasos.<br>Nada nuevo que aprender.",
+ "s_lead": "Sin app nueva, sin cuenta, sin configuración que escribir. Seguís usando tu agente como ya lo hacés.",
+ "s_steps": [
+  [
+   "Instalá una vez",
+   null,
+   "Una línea. Descarga un solo programa y lo verifica. No hace falta instalar nada más."
+  ],
+  [
+   "Sumalo a tu proyecto",
+   "pcdd init",
+   "Mirá antes la vista previa con <code>--dry-run</code>. Tu contenido se conserva y <code>pcdd rollback</code> lo deshace."
+  ],
+  [
+   "Contale el cambio",
+   "«Agregá rate limiting al endpoint de login.»",
+   "Abrí Codex, Claude Code o Antigravity. El agente elige cuánto proceso hace falta y pregunta solo lo necesario."
+  ]
+ ],
+ "y_eyebrow": "Vos tenés el control",
+ "y_h2": "El agente propone.<br>Vos decidís.",
+ "y_feats": [
+  [
+   "Vos aprobás las specs",
+   "Criterios verificables, con tus palabras citadas, antes de escribir código."
+  ],
+  [
+   "Evidencia, no intuición",
+   "Test primero cuando el resultado es claro; si no, el registro dice qué queda sin verificar."
+  ],
+  [
+   "Sin commits sorpresa",
+   "Commits, push y publicación requieren tu permiso explícito. Sin atribución de IA."
+  ],
+  [
+   "Tuyo, en local",
+   "Markdown plano en tu repo. Instalaciones con vista previa, actualización y rollback. Sin servicio ni lock-in."
+  ]
+ ],
+ "x_eyebrow": "Comparación",
+ "x_h2": "No es el más liviano.<br>Es el que encaja.",
+ "x_lead": "El mismo cambio, tres enfoques. Mirá cuánto proceso pide cada uno.",
+ "x_step": [
+  "paso",
+  "pasos"
+ ],
+ "x_key": [
+  "Tu aceptación",
+  "Revisión independiente"
+ ],
+ "x_sets": [
+  [
+   "Los flujos que exigen spec primero pagan la ceremonia completa por un cambio de una línea. PCDD avanza directo, y vos igual revisás el resultado.",
+   [
+    "Spec",
+    "Plan",
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Implementar",
+    "Checks",
+    "Tu aceptación"
+   ]
+  ],
+  [
+   "Acá PCDD se parece a SDD, más un registro de cambio que cualquier sesión o agente puede retomar y tu aprobación al final.",
+   [
+    "Spec",
+    "Plan",
+    "Tareas",
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Notas de contexto",
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Specs aprobadas",
+    "Tareas",
+    "Implementar",
+    "Checks",
+    "Registro de cambio",
+    "Tu aceptación"
+   ]
+  ],
+  [
+   "Cuando hay seguridad y efectos irreversibles en juego, PCDD suma una revisión independiente después de los checks y antes de cualquier commit.",
+   [
+    "Spec",
+    "Plan",
+    "Tareas",
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Notas de contexto",
+    "Implementar",
+    "Checks"
+   ],
+   [
+    "Specs aprobadas",
+    "Tareas",
+    "Implementar",
+    "Checks",
+    "Registro de cambio",
+    "Revisión independiente",
+    "Tu aceptación"
+   ]
+  ]
+ ],
+ "x_disclaimer": "La forma de cada columna sigue la idea organizadora de cada enfoque; las implementaciones reales varían. Todavía no medimos tiempo ni tokens: cuando lo hagamos, publicaremos el método junto con los números.",
+ "f_h2": "Cada cambio,<br>el proceso justo.",
+ "f_lead": "Se instala en una línea. Probalo en tu próximo cambio.",
+ "f_star": "Dale una estrella en GitHub",
+ "footer": "PCDD {version} es un toolkit temprano. La CLI gestiona archivos y registros; las instrucciones guían al agente pero no garantizan que el modelo las siga. Los checks y tu aceptación siguen siendo esenciales. Codex, Claude Code y Antigravity son marcas de sus respectivos dueños; PCDD no está afiliado a ellos.",
+ "og_alt": "PCDD: programá con agentes de IA sin perder el hilo.",
+ "license": "Licencia MIT",
+ "footer_label": "Pie de página",
+ "skipped": "omitido",
+ "copied_status": "Comando de instalación copiado."
+}
