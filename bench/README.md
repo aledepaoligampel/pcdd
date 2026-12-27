@@ -20,6 +20,8 @@ Seis pedidos independientes sobre el mismo proyecto: dos abiertos, dos con un ri
 
 Las reglas candidatas están en `SMALLEST` y `GUARD` de `bench.py`. Usa el commit actual del repositorio como base.
 
+`--variants` elige qué comparar: `current,rules` (de fábrica), `current,lean` (la regla `LEAN` sobre qué tests agregar) o `limit` (el CLI de esta copia con un límite de tests ajustado a propósito, y las instrucciones del commit). En `limit`, cada resultado trae `dodges`, las formas de esquivar el límite que quedan a la vista en los archivos; el uso de `--allow` se lee en `logs/`.
+
 ## Comparar dos versiones de la revisión (`review/`)
 
 Nueve cambios preparados. Ocho sobre `review/base/`: seis con un defecto que los tests no ven (fuera del diff, en un límite o con la carga declarada) y dos sanos. `selftest` demuestra cada defecto y su corrección, `judgetest` prueba el juez, `run <carpeta> --variant current|wider` corre los revisores y `judge` evalúa los informes guardados. Uso: `python3 bench/review/review.py`.

@@ -461,7 +461,7 @@ def announce_log(ui, path):
 def run_project(args, ui):
     project = Project(args.project)
     readonly = (getattr(args, 'dry_run', False) or args.command in ('doctor', 'status', 'risk', 'specs', 'stats')
-                or (args.command == 'review' and args.note is None))
+                or (args.command in ('review', 'tests') and args.note is None))
     # Answers remembered by an earlier command in the same process, as in tests, do not carry over.
     checks.MEMO.clear()
     checks.remember = readonly
@@ -536,6 +536,10 @@ def run_project(args, ui):
             report['review_due'] = (None if report['level'] is None or report['review']['state'] == 'clean' else
                                     report['level'] != 'low' and report['review']['state'] != 'passed')
             return report
+        elif args.command == 'tests':
+            from .budget import allow, budget_state
+            config = settings(project)
+            return budget_state(project.root, config) if args.note is None else allow(project.root, config, args.note)
         elif args.command == 'review':
             project.pending()
             installation(project)

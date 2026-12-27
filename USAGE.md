@@ -151,6 +151,32 @@ El contenido son los archivos versionados y los nuevos no ignorados de todo el r
 - Las dependencias instaladas no se miran, sólo su lockfile. Si las cambiaste a mano, usá `--force`. Cada worktree tiene sus propios resultados.
 - Si el gate lee lo que está en staging (por ejemplo, un linter de archivos preparados), agregá `git write-tree` a `gate_inputs.commands`: preparar archivos no cambia el contenido en disco.
 
+## Límite de tests: `pcdd tests`
+
+Opcional. Frena un change que agrega muchos más tests que código:
+
+```json
+"tests": {
+  "files": ["tests/**", "**/*.test.ts"],
+  "max_ratio": 1.0,
+  "free_lines": 100
+}
+```
+
+`files` dice qué archivos son tests, con las mismas reglas de rutas que `pcdd risk`. El límite es `free_lines` más `max_ratio` por cada línea de código agregada; si faltan, valen 100 y 1.0. Con el ejemplo, un change que agrega 300 líneas de código puede sumar hasta 400 de test.
+
+```sh
+pcdd tests                    # muestra la medición y los archivos de test que más crecieron
+pcdd tests --allow "motivo"   # habilita pasar el límite, con el OK del usuario
+```
+
+- Mide lo que no está commiteado, tal como está en disco. Cuenta líneas no vacías; de los tests, agregadas menos borradas, así que mover o unir tests no suma. Mover código tampoco da más margen.
+- No cuentan los documentos, los datos (JSON, notebooks, CSV, XML, SVG, snapshots), los lockfiles, los binarios, `.pcdd/` ni lo que cubre `gate_ignore`. El código generado sí cuenta, salvo que lo agregues ahí; si lo hacés, tampoco lo mira el gate.
+- Si se supera, `pcdd gate` falla sin correr los controles, aunque ese contenido ya hubiera pasado. `pcdd gate --database` no lo mide.
+- Aflojar o quitar el límite en el mismo change no sirve: el change tiene que entrar en el límite nuevo y en el del último commit. Para cambiarlo, commiteá la configuración aparte.
+- La excepción cubre hasta la cantidad de líneas medida al registrarla y deja de valer con el próximo commit, o si después cambiás `tests` o `gate_ignore`. Vive en la carpeta de Git, no se versiona, y el gate muestra el motivo. El CLI no puede comprobar quién la aprobó.
+- Sin Git, antes del primer commit, durante un merge o con todo commiteado (por ejemplo, en CI) no hay nada que medir y el gate sigue normalmente. Por eso no frena a quien commitea sin correr el gate.
+
 ## Piso de riesgo: `pcdd risk`
 
 El proyecto puede declarar sus zonas delicadas y el nivel mínimo de revisión:

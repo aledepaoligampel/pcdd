@@ -184,6 +184,8 @@ class Presentation:
             self.review(data['review'], data['review_due'], data['level'])
         elif command == 'review':
             self.review(data, None)
+        elif command == 'tests':
+            self.tests(data)
         elif command == 'specs':
             self.specs(data)
         elif command == 'stats':
@@ -194,8 +196,25 @@ class Presentation:
             safe_print(self.text('progress', done=data['completed'], total=data['total']))
             safe_print(self.text('acceptance'))
 
+    def tests(self, data):
+        if data['state'] == 'none':
+            safe_print(self.styled(self.text('tests_none'), 'secondary'))
+            return
+        tone = {'within': 'success', 'over': 'error', 'allowed': 'warning'}[data['state']]
+        safe_print(self.styled(self.text('tests_' + data['state'], tests=data['test_lines'], code=data['code_lines'],
+                                         limit=data['limit'], note=data['note']), tone))
+        if data['state'] != 'within':
+            for item in data['files']:
+                safe_print('  +' + str(item['lines']) + '  ' + item['path'])
+        if data['state'] == 'over':
+            safe_print(self.text('tests_hint'))
+
     def gate(self, data):
-        if data['result'] == 'reused':
+        if data.get('tests') and data['tests']['state'] != 'within':
+            self.tests(data['tests'])
+        if data['result'] == 'failed' and data['reason'] == 'tests':
+            safe_print(self.styled(self.text('gate_tests'), 'error'))
+        elif data['result'] == 'reused':
             safe_print(self.styled(self.text('gate_reused', when=data['passed_at']), 'success'))
         elif data['result'] == 'failed':
             last = data['commands'][-1]
@@ -365,7 +384,7 @@ def build_parser(ui, version):
     parser.add_argument('--version', action=Version, nargs=0, help=ui.text('version_help'))
     parser.add_argument('--project', default='.', help=ui.text('project_help'))
     subs = parser.add_subparsers(dest='command', required=True)
-    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'review', 'specs', 'stats', 'language'):
+    for command in ('init', 'update', 'doctor', 'rollback', 'recover', 'new', 'status', 'gate', 'risk', 'review', 'tests', 'specs', 'stats', 'language'):
         child = subs.add_parser(command, help=ui.text('command_' + command),
                                 description=ui.text('command_' + command))
         if command in ('init', 'update'):
@@ -383,6 +402,8 @@ def build_parser(ui, version):
         elif command == 'review':
             child.add_argument('--pass', dest='note', metavar='NOTE', help=ui.text('pass_help'))
             child.add_argument('--change', help=ui.text('review_change_help'))
+        elif command == 'tests':
+            child.add_argument('--allow', dest='note', metavar='REASON', help=ui.text('allow_help'))
         elif command == 'stats':
             child.add_argument('--since', help=ui.text('since_help'))
             child.add_argument('--change', help=ui.text('stats_change_help'))
