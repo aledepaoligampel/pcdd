@@ -19,15 +19,8 @@ Start-Sleep -Milliseconds 300
 [void][Win32.Console]::SetConsoleCtrlHandler([IntPtr]::Zero, $true)
 $sent = [Win32.Console]::GenerateConsoleCtrlEvent(0, 0)
 $ended = $process.WaitForExit(10000)
-$left = ''
-if (-not $ended -and $env:DIAGNOSE) {
-  $left = (Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(pcdd|git|sh|bash|sleep)' } | ForEach-Object { "$($_.Name)#$($_.ProcessId)<$($_.ParentProcessId)" }) -join ' '
-  $clock = [Diagnostics.Stopwatch]::StartNew()
-  $ended = $process.WaitForExit(70000)
-  $left += " waited=$($clock.Elapsed.TotalSeconds)"
-}
 $code = if ($ended) { $process.ExitCode } else { $process.Kill(); 'none' }
-[IO.File]::WriteAllText($result, "ready=$ready sent=$sent ended=$ended code=$code left=[$left]")
+[IO.File]::WriteAllText($result, "ready=$ready sent=$sent ended=$ended code=$code")
 '@
 [IO.File]::WriteAllText("$work\inside.ps1", $inside)
 
@@ -95,13 +88,3 @@ if ((Test-Path "$project\pcdd\reviews.md") -or (Test-Path "$project\.git\pcdd-re
 'ok: an interrupted review is not recorded'
 & $tool --project $project review --pass someone | Out-Null
 if (-not (Test-Path "$project\.git\pcdd-review.json")) { throw 'FAILED: this review has to be recorded when nobody interrupts it' }
-
-# DIAGNOSTIC: a hook of Git that may outlive the signal.
-$project = New-Project 'ctrl-c hook'
-git -C $project -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m start
-[IO.File]::WriteAllText("$project\.git\wait.sh", "#!/bin/sh`necho x > .git/started`nsleep 60`n")
-git -C $project config core.fsmonitor .git/wait.sh
-$env:DIAGNOSE = '1'
-try { Interrupt $project "$project\.git\started" 'review --pass someone' } catch { "hook: $_" }
-$env:DIAGNOSE = ''
-"hook: recorded=$(Test-Path "$project\pcdd\reviews.md") lock=$(Test-Path "$project\.pcdd\lock")"
