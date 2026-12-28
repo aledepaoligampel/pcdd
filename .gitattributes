@@ -1,2 +1,4 @@
 # The program carries these files inside: every platform has to build the same ones.
 * text=auto eol=lf
+# Sample projects and measuring scripts, not the program: GitHub leaves them out of the languages.
+bench/** linguist-vendored
