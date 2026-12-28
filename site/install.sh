@@ -45,7 +45,7 @@ platform() {
   case "$system" in
     Darwin) printf '%s\n' "$machine-apple-darwin" ;;
     Linux) printf '%s\n' "$machine-unknown-linux-musl" ;;
-    *) fail "this script is for macOS and Linux; on Windows download it from https://github.com/aledepaoligampel/pcdd/releases/latest" ;;
+    *) fail "this script is for macOS and Linux; on Windows run in PowerShell: irm https://pcdd.dev/install.ps1 | iex" ;;
   esac
 }
 
