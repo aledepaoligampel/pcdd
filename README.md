@@ -56,9 +56,13 @@ PCDD is a single program of about 2 MB. It does not need Python, Node, or a back
 curl -fsSL https://pcdd.dev/install.sh | sh
 ```
 
-On Windows, download `pcdd-x86_64-pc-windows-msvc.tar.gz` from the [latest release](https://github.com/aledepaoligampel/pcdd/releases/latest), extract it and put `pcdd.exe` in a folder on your `PATH`.
+On Windows, in PowerShell:
 
-Open a new terminal if `pcdd` is not found. To upgrade, repeat the same step. If you installed PCDD with uv, the line above upgrades that copy; with pipx, run `pipx upgrade pcdd`.
+```powershell
+irm https://pcdd.dev/install.ps1 | iex
+```
+
+Open a new terminal if `pcdd` is not found. To upgrade, run the same line again. If you installed PCDD with uv, it upgrades that copy; with pipx, run `pipx upgrade pcdd`.
 
 With [Rust](https://rustup.rs/), `cargo install --git https://github.com/aledepaoligampel/pcdd` builds the latest `main`.
 

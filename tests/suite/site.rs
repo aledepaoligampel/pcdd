@@ -52,7 +52,7 @@ fn both_languages_have_the_same_structure_and_their_own_metadata() {
                      &format!("<link rel=\"canonical\" href=\"{url}\">"),
                      "<meta property=\"og:image\" content=\"https://pcdd.dev/og.png\">",
                      "<meta name=\"twitter:card\" content=\"summary_large_image\">",
-                     "<span>Windows: <a href=\"https://github.com/aledepaoligampel/pcdd/releases/latest\">"] {
+                     "<span>irm https://pcdd.dev/install.ps1 | iex</span>"] {
             assert!(html.contains(part), "{name}: {part}");
         }
         let (_, data) = html.split_once("<script type=\"application/ld+json\">").unwrap();
@@ -99,7 +99,7 @@ fn css_and_js_carry_the_hash_of_their_content() {
             assert!(read(page).contains(&format!("/assets/{asset}?v={}", &digest[..10])), "{page}: {asset}");
         }
     }
-    assert!(read("assets/site.css").contains(".alt span{white-space:nowrap}")); // A command is not cut in two lines.
+    assert!(read("assets/site.css").contains(".alt span{white-space:nowrap")); // A command is not cut in two lines.
 }
 
 #[test]
@@ -138,6 +138,10 @@ fn crawlers_and_context7_get_their_files() {
     }
     assert!(read("404.html").contains("<meta name=\"robots\" content=\"noindex\">"));
     assert!(read("llms.txt").starts_with("# PCDD\n\n> "));
+    for name in ["install.sh", "install.ps1"] {
+        assert!(read("_headers").contains(&format!("\n/{name}\n  Content-Type: text/plain; charset=utf-8\n")));
+        assert!(read(name).is_ascii(), "{name}: Windows PowerShell guesses the encoding");
+    }
     let config: Value = serde_json::from_slice(&fs::read(source("context7.json")).unwrap()).unwrap();
     assert!(config["projectTitle"].as_str().unwrap().chars().count() <= 100);
     assert!(config["description"].as_str().unwrap().chars().count() <= 500);

@@ -26,11 +26,7 @@
  "copy": "Copiar",
  "copied": "Copiado",
  "copy_label": "Copiar el comando de instalación",
- "alt_lead": "macOS y Linux ·",
- "alt": [
-  "Windows: <a href=\"https://github.com/aledepaoligampel/pcdd/releases/latest\">descargar el programa</a>"
- ],
- "term_label": "Sesión de la CLI de PCDD",
+ "alt_lead": "macOS y Linux. En Windows, con PowerShell:", "term_label": "Sesión de la CLI de PCDD",
  "term_dir": "~/tu-proyecto",
  "term": [
   [

@@ -10,9 +10,13 @@ En macOS o Linux, una línea descarga el programa y lo verifica:
 curl -fsSL https://pcdd.dev/install.sh | sh
 ```
 
-En Windows, bajá `pcdd-x86_64-pc-windows-msvc.tar.gz` de la [última release](https://github.com/aledepaoligampel/pcdd/releases/latest), extraelo y poné `pcdd.exe` en una carpeta del `PATH`.
+En Windows, con PowerShell (lo deja en `%LOCALAPPDATA%\Programs\pcdd` y agrega esa carpeta a tu `PATH`):
 
-Si no encuentra `pcdd`, abrí una terminal nueva. Para actualizar, repetí el mismo paso. Si lo habías instalado con uv, la línea de arriba actualiza esa copia; con pipx, usá `pipx upgrade pcdd`.
+```powershell
+irm https://pcdd.dev/install.ps1 | iex
+```
+
+Si no encuentra `pcdd`, abrí una terminal nueva. Para actualizar, repetí la misma línea. Si lo habías instalado con uv, actualiza esa copia; con pipx, usá `pipx upgrade pcdd`.
 
 Con [Rust](https://rustup.rs/), `cargo install --git https://github.com/aledepaoligampel/pcdd` compila la versión de `main`.
 

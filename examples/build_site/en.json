@@ -27,11 +27,7 @@
  "copy": "Copy",
  "copied": "Copied",
  "copy_label": "Copy install command",
- "alt_lead": "macOS and Linux ·",
- "alt": [
-  "Windows: <a href=\"https://github.com/aledepaoligampel/pcdd/releases/latest\">download the program</a>"
- ],
- "term_label": "PCDD command-line session",
+ "alt_lead": "macOS and Linux. On Windows, in PowerShell:", "term_label": "PCDD command-line session",
  "term_dir": "~/your-project",
  "term": [
   [

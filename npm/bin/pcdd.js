@@ -29,8 +29,9 @@ function missingUv() {
   process.stderr.write([
     'pcdd: uv is required to run PCDD from npm (https://docs.astral.sh/uv/).',
     '',
-    'Install PCDD without uv in one step (macOS/Linux):',
+    'Install PCDD without uv in one step:',
     '  curl -fsSL https://pcdd.dev/install.sh | sh',
+    '  Windows, in PowerShell: irm https://pcdd.dev/install.ps1 | iex',
     '',
     'Or install uv yourself and run npx @pcdd-dev/cli again:',
     '  macOS/Linux: curl -LsSf https://astral.sh/uv/install.sh | sh',

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 const REPO: &str = "https://github.com/aledepaoligampel/pcdd";
 const INSTALL: &str = "curl -fsSL https://pcdd.dev/install.sh | sh";
+const INSTALL_WINDOWS: &str = "irm https://pcdd.dev/install.ps1 | iex";
 const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
 const NODES: [&str; 9] = ["ctx", "specs", "tasks", "impl", "checks", "evidence", "review", "approve", "accept"];
 const LEVELS: [&[&str]; 3] = [&["ctx", "impl", "checks", "accept"], &["ctx", "specs", "tasks", "impl", "checks", "evidence", "review", "accept"], &NODES];
@@ -179,7 +180,7 @@ fn page(t: &Value) -> String {
             .map(|(id, name)| format!("<a href=\"#{id}\">{}</a>", text(name)))),
         "lang_sw" if english => "<span aria-current=\"page\">EN</span><a href=\"/es/\" lang=\"es\" hreflang=\"es\">ES</a>".into(),
         "lang_sw" => "<a href=\"/\" lang=\"en\" hreflang=\"en\">EN</a><span aria-current=\"page\">ES</span>".into(),
-        "alternatives" => list(&t["alt"]).iter().map(|item| format!("<span>{}</span>", text(item))).collect::<Vec<_>>().join(" · "),
+        "windows" => INSTALL_WINDOWS.into(),
         "terminal" => join(list(&t["term"]).iter().map(|line| match text(&line[0]) {
             "gap" => "<div class=\"l-gap\"> </div>".into(),
             kind => format!("<div class=\"l-{kind}\">{}</div>", command(line)),
