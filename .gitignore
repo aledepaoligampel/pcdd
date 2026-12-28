@@ -10,6 +10,8 @@ __pycache__/
 
 # Local work records (not versioned)
 /pcdd/changes/
+/pcdd/reviews.md
+/docs/roadmap.md
 /docs/verification.md
 
 # Rust build

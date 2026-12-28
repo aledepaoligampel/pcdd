@@ -81,7 +81,7 @@ Use `--project /path/to/your-project` before the subcommand to target a project 
 
 Open a new agent session in the target project and describe the change you want. The installed instructions guide the agent through the appropriate workflow. Configure real project checks before committing; a fresh installation has no gate commands yet.
 
-See [usage and recovery](USAGE.md), [design](docs/design.md), and the [roadmap](docs/roadmap.md) for details. These project documents are currently in Spanish.
+See [usage and recovery](USAGE.md) and [design](docs/design.md) for details. These project documents are currently in Spanish.
 
 ## Speed
 
