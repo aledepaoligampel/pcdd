@@ -19,8 +19,15 @@ Start-Sleep -Milliseconds 300
 [void][Win32.Console]::SetConsoleCtrlHandler([IntPtr]::Zero, $true)
 $sent = [Win32.Console]::GenerateConsoleCtrlEvent(0, 0)
 $ended = $process.WaitForExit(10000)
+$left = ''
+if (-not $ended -and $env:DIAGNOSE) {
+  $left = (Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(pcdd|git|sh|bash|sleep)' } | ForEach-Object { "$($_.Name)#$($_.ProcessId)<$($_.ParentProcessId)" }) -join ' '
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $ended = $process.WaitForExit(70000)
+  $left += " waited=$($clock.Elapsed.TotalSeconds)"
+}
 $code = if ($ended) { $process.ExitCode } else { $process.Kill(); 'none' }
-[IO.File]::WriteAllText($result, "ready=$ready sent=$sent ended=$ended code=$code")
+[IO.File]::WriteAllText($result, "ready=$ready sent=$sent ended=$ended code=$code left=[$left]")
 '@
 [IO.File]::WriteAllText("$work\inside.ps1", $inside)
 
@@ -59,12 +66,42 @@ if (Test-Path "$project\.git\pcdd-gate.json") { throw 'FAILED: an interrupted ga
 
 $project = New-Project 'ctrl-c review'
 git -C $project -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m start
-# Git waits for this hook while PCDD asks it for the changed files.
-[IO.File]::WriteAllText("$project\.git\wait.sh", "#!/bin/sh`necho x > .git/started`nsleep 60`n")
-git -C $project config core.fsmonitor .git/wait.sh
-Interrupt $project "$project\.git\started" 'review --pass someone'
-git -C $project config --unset core.fsmonitor
+# Git is slow to say which commit this is, so the signal finds it working.
+$slow = "$work\slow"
+[void](New-Item -ItemType Directory -Path $slow)
+[IO.File]::WriteAllText("$slow\git.cs", @'
+using System; using System.Diagnostics; using System.IO; using System.Threading;
+class Git {
+  static int Main(string[] arguments) {
+    if (Array.IndexOf(arguments, "--verify") >= 0) { File.WriteAllText(Environment.GetEnvironmentVariable("SLOW_GIT_STARTED"), "x"); Thread.Sleep(60000); }
+    for (int i = 0; i < arguments.Length; i++) arguments[i] = "\"" + arguments[i] + "\"";
+    var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("REAL_GIT"), string.Join(" ", arguments));
+    start.UseShellExecute = false;
+    var git = Process.Start(start); git.WaitForExit(); return git.ExitCode;
+  }
+}
+'@)
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$slow\git.exe" "$slow\git.cs"
+if ($LASTEXITCODE -ne 0) { throw 'FAILED: the slow Git was not built' }
+$path = $env:Path
+$env:REAL_GIT = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+$env:SLOW_GIT_STARTED = "$work\slow.tmp"
+$env:Path = "$slow;$path"
+Interrupt $project $env:SLOW_GIT_STARTED 'review --pass someone'
+$env:Path = $path
 if ((Test-Path "$project\pcdd\reviews.md") -or (Test-Path "$project\.git\pcdd-review.json") -or (Test-Path "$project\.pcdd\lock")) {
   throw 'FAILED: an interrupted review was recorded'
 }
 'ok: an interrupted review is not recorded'
+& $tool --project $project review --pass someone | Out-Null
+if (-not (Test-Path "$project\.git\pcdd-review.json")) { throw 'FAILED: this review has to be recorded when nobody interrupts it' }
+
+# DIAGNOSTIC: a hook of Git that may outlive the signal.
+$project = New-Project 'ctrl-c hook'
+git -C $project -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m start
+[IO.File]::WriteAllText("$project\.git\wait.sh", "#!/bin/sh`necho x > .git/started`nsleep 60`n")
+git -C $project config core.fsmonitor .git/wait.sh
+$env:DIAGNOSE = '1'
+try { Interrupt $project "$project\.git\started" 'review --pass someone' } catch { "hook: $_" }
+$env:DIAGNOSE = ''
+"hook: recorded=$(Test-Path "$project\pcdd\reviews.md") lock=$(Test-Path "$project\.pcdd\lock")"
