@@ -11,8 +11,10 @@ use std::path::PathBuf;
 const REPO: &str = "https://github.com/aledepaoligampel/pcdd";
 const INSTALL: &str = "curl -fsSL https://pcdd.dev/install.sh | sh";
 const PACKAGE_VERSION: &str = env!("CARGO_PKG_VERSION");
-const NODES: [&str; 8] = ["ctx", "specs", "tasks", "impl", "checks", "evidence", "review", "accept"];
-const LEVELS: [&[&str]; 3] = [&["ctx", "impl", "checks", "accept"], &["ctx", "specs", "tasks", "impl", "checks", "evidence", "accept"], &NODES];
+const NODES: [&str; 9] = ["ctx", "specs", "tasks", "impl", "checks", "evidence", "review", "approve", "accept"];
+const LEVELS: [&[&str]; 3] = [&["ctx", "impl", "checks", "accept"], &["ctx", "specs", "tasks", "impl", "checks", "evidence", "review", "accept"], &NODES];
+/// Milliseconds in 0.10 (Python) and 0.11 (Rust), from bench/latency.py. The widths and times of the bars are in site.css.
+const RUNS: [(&str, f64, f64); 4] = [("pcdd status &lt;change&gt;", 33.6, 3.4), ("pcdd status", 37.0, 5.0), ("pcdd gate", 88.6, 38.1), ("pcdd risk", 94.2, 53.6)];
 
 pub fn site() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("site")
@@ -65,7 +67,7 @@ fn levels(t: &Value) -> String {
         let nodes = join(NODES.iter().zip(list(&t["nodes"])).map(|(id, name)| {
             let on = LEVELS[index].contains(id);
             let skipped = if on { String::new() } else { format!("<span class=\"sr\"> ({})</span>", text(&t["skipped"])) };
-            let key = if matches!(*id, "review" | "accept") { " key" } else { "" };
+            let key = if matches!(*id, "review" | "approve" | "accept") { " key" } else { "" };
             format!("<li class=\"{}{key}\">{}{skipped}</li>", if on { "on" } else { "off" }, text(name))
         }));
         format!("<div class=\"level{}\" data-panel=\"levels\"><div class=\"pipe\"><div class=\"nodes-w\"><span aria-hidden=\"true\" \
@@ -94,6 +96,21 @@ fn compare(t: &Value) -> String {
     }))
 }
 
+fn runs(t: &Value) -> String {
+    let number = |value: f64, digits: usize| {
+        let shown = format!("{value:.digits$}");
+        if t["lang"] == "es" { shown.replace('.', ",") } else { shown }
+    };
+    join(RUNS.iter().enumerate().map(|(index, (command, old, new))| {
+        let note = if *command == "pcdd gate" { format!("<small>{}</small>", text(&t["v_reused"])) } else { String::new() };
+        let faster = old / new;
+        format!("<li><div class=\"what\"><code>{command}</code>{note}</div><div class=\"lanes\">\
+                 <div><i class=\"old o{index}\"></i><span><span class=\"sr\">Python: </span>{} ms</span></div>\
+                 <div><i class=\"n{index}\"></i><span><span class=\"sr\">Rust: </span>{} ms</span></div></div><b>{}×</b></li>",
+                number(*old, 1), number(*new, 1), number(faster, usize::from(faster < 9.5)))
+    }))
+}
+
 fn versioned(name: &str) -> String {
     let content = std::fs::read(site().join("assets").join(name)).expect("an asset");
     let digest: String = Sha256::digest(content).iter().take(5).map(|byte| format!("{byte:02x}")).collect();
@@ -114,7 +131,7 @@ fn structured_data(t: &Value) -> String {
         "softwareVersion": PACKAGE_VERSION,
         "license": "https://opensource.org/licenses/MIT",
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-        "downloadUrl": "https://pypi.org/project/pcdd/",
+        "downloadUrl": format!("{REPO}/releases/latest"),
         "sameAs": [REPO, "https://pypi.org/project/pcdd/"],
     }).to_string().replace("</", "<\\/")
 }
@@ -153,6 +170,11 @@ fn page(t: &Value) -> String {
         "level_panels" => levels(t),
         "compare_tabs" => tabs(t, "cmp", 0),
         "compare_panels" => compare(t),
+        "guards" => join(list(&t["g_cards"]).iter().map(|card| {
+            format!("<div class=\"card feat reveal\"><code>{}</code><h3>{}</h3><p>{}</p></div>", text(&card[0]), text(&card[1]), text(&card[2]))
+        })),
+        "runs" => runs(t),
+        "facts" => join(list(&t["v_facts"]).iter().map(|fact| format!("<p><b>{}</b>{}</p>", text(&fact[0]), text(&fact[1])))),
         "navlinks" => join(["why", "how", "start", "compare"].iter().zip(list(&t["nav"]))
             .map(|(id, name)| format!("<a href=\"#{id}\">{}</a>", text(name)))),
         "lang_sw" if english => "<span aria-current=\"page\">EN</span><a href=\"/es/\" lang=\"es\" hreflang=\"es\">ES</a>".into(),

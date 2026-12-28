@@ -52,7 +52,7 @@ fn both_languages_have_the_same_structure_and_their_own_metadata() {
                      &format!("<link rel=\"canonical\" href=\"{url}\">"),
                      "<meta property=\"og:image\" content=\"https://pcdd.dev/og.png\">",
                      "<meta name=\"twitter:card\" content=\"summary_large_image\">",
-                     "<span>npx @pcdd-dev/cli</span>", "<span>uv tool install pcdd</span>"] {
+                     "<span>Windows: <a href=\"https://github.com/aledepaoligampel/pcdd/releases/latest\">"] {
             assert!(html.contains(part), "{name}: {part}");
         }
         let (_, data) = html.split_once("<script type=\"application/ld+json\">").unwrap();

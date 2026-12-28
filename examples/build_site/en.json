@@ -16,7 +16,7 @@
  ],
  "star_label": "Star PCDD on GitHub",
  "star": "Star",
- "badge": "Open source · MIT · Codex, Claude Code, Antigravity",
+ "badge": "Now in Rust · up to 10× faster",
  "acro_extra": "",
  "h1": [
   "Ship with AI agents.",
@@ -27,12 +27,9 @@
  "copy": "Copy",
  "copied": "Copied",
  "copy_label": "Copy install command",
- "alt_lead": "or",
+ "alt_lead": "macOS and Linux ·",
  "alt": [
-  "uv tool install pcdd",
-  "pipx install pcdd",
-  "npx @pcdd-dev/cli",
-  "A single program, zero dependencies"
+  "Windows: <a href=\"https://github.com/aledepaoligampel/pcdd/releases/latest\">download the program</a>"
  ],
  "term_label": "PCDD command-line session",
  "term_dir": "~/your-project",
@@ -142,7 +139,7 @@
  "m_bad2": "Yes, it’s done! The feature is implemented.",
  "m_bad_v": "You re-explain. You find the bug later.",
  "m_good1": "Resuming <span class=\"acc\">rate-limit</span>: 2/3 tasks done, tests passing. Next step: you test the lockout after 5 attempts.",
- "m_good2": "The gate passed (<code>make ready</code>). It’s done when you accept it — here’s how to check.",
+ "m_good2": "The gate (<code>make ready</code>) and the review passed. It’s done when you accept it — here’s how to check.",
  "m_good_v": "It reads the record. You decide when it’s done.",
  "h_eyebrow": "How it works",
  "h_h2": "Pick a change. Watch the process fit.",
@@ -157,11 +154,12 @@
   "Checks",
   "Evidence",
   "Independent review",
+  "Your commit approval",
   "Your acceptance"
  ],
  "levels": [
   [
-   "small",
+   "low risk",
    "Fix a typo in the docs",
    "Straight through.",
    "Well-understood and bounded. The agent reads just enough context, makes the change and runs the checks. The diff is the record — no change document, no ceremony.",
@@ -169,20 +167,20 @@
    "Record: the diff itself"
   ],
   [
-   "substantial",
+   "medium risk",
    "Add rate limiting to login",
-   "Define, then build.",
-   "The agent proposes verifiable specs and waits for your approval. Tasks, test results and the next step are written to pcdd/changes/rate-limit.md, so any session can pick it up.",
-   "Risk: item 2 (security)",
+   "Define, build, get a second look.",
+   "The agent proposes verifiable specs and waits for your approval. After the checks pass, a reviewer that did not write the code looks for wrong results the tests don’t show. Everything stays in pcdd/changes/rate-limit.md, so any session can pick it up.",
+   "Risk: medium, item 2 (security)",
    "Record: pcdd/changes/rate-limit.md"
   ],
   [
    "high risk",
    "Migrate auth to a new provider",
-   "Review before commit.",
-   "Irreversible effects and security on the line. After the gate passes, an independent review verifies the work, and you approve from a summary you can actually understand.",
-   "Risk: items 1, 2, 3 (data, security, contracts)",
-   "Record: change + independent review"
+   "Two reviews, then your approval.",
+   "Irreversible effects and security on the line. After the checks pass, two reviewers go over the code and the behavior, and nothing is committed until you approve a summary that doesn’t require reading code.",
+   "Risk: high, items 1, 2, 3 (data, security, contracts)",
+   "Record: change + independent reviews"
   ]
  ],
  "c_eyebrow": "Continuity",
@@ -200,6 +198,63 @@
   "T3 (S1) Verify and accept",
   "Next step: user tests lockout after 5 attempts."
  ],
+ "g_eyebrow": "Built in",
+ "g_h2": "What PCDD watches<br>for you.",
+ "g_lead": "The agent runs most of these commands as it works. You can run them too.",
+ "g_cards": [
+  [
+   "pcdd gate",
+   "Checks that don’t repeat",
+   "It runs your project’s checks and reuses the result while nothing has changed."
+  ],
+  [
+   "pcdd review",
+   "You commit what was reviewed",
+   "If a file changes after the review, it says so and names it."
+  ],
+  [
+   "pcdd risk",
+   "A minimum for delicate areas",
+   "Mark folders such as payments or migrations, and their changes start at the risk you set."
+  ],
+  [
+   "pcdd tests",
+   "A limit on excess tests",
+   "Optional. The gate stops a change that adds far more test lines than code, unless you allow it."
+  ],
+  [
+   "pcdd specs",
+   "The rules in force, per module",
+   "Optional. One short file says which business rules apply today, without rereading old changes."
+  ],
+  [
+   "pcdd stats",
+   "Tokens used, no extra steps",
+   "It reads what Claude Code and Codex already log for the project."
+  ]
+ ],
+ "v_eyebrow": "Speed",
+ "v_h2": "Answers before<br>your screen does.",
+ "v_lead": "PCDD is now a single program written in Rust. <code>pcdd status</code> takes 3.4 ms; a 60 Hz screen needs 16.7 ms to show one frame.",
+ "v_slow": "In slow motion: 30 times slower",
+ "v_reused": "reusing a result",
+ "v_facts": [
+  [
+   "1 file",
+   "of about 2 MB. Nothing else to install."
+  ],
+  [
+   "No Python",
+   "No Node, no background service."
+  ],
+  [
+   "Same commands",
+   "Your projects stay as they are."
+  ]
+ ],
+ "v_method": "Median of 20 rounds on a Mac with an M4 Pro, in a project of about 1,000 files.",
+ "v_repeat": "Repeat the measurement",
+ "v_note": "What gets faster is PCDD, not your agent’s model.",
  "s_eyebrow": "Get started",
  "s_h2": "Three steps.<br>Nothing new to learn.",
  "s_lead": "No new app, no account, no config to write. You keep using your agent the way you already do.",
@@ -263,7 +318,8 @@
  ],
  "x_key": [
   "Your acceptance",
-  "Independent review"
+  "Independent review",
+  "Your commit approval"
  ],
  "x_sets": [
   [
@@ -285,30 +341,7 @@
    ]
   ],
   [
-   "Here PCDD looks like SDD — plus a change record any session or agent can resume, and your sign-off at the end.",
-   [
-    "Spec",
-    "Plan",
-    "Tasks",
-    "Implement",
-    "Checks"
-   ],
-   [
-    "Context notes",
-    "Implement",
-    "Checks"
-   ],
-   [
-    "Approved specs",
-    "Tasks",
-    "Implement",
-    "Checks",
-    "Change record",
-    "Your acceptance"
-   ]
-  ],
-  [
-   "When security and irreversible effects are on the line, PCDD adds an independent review after the gate, before anything is committed.",
+   "Here PCDD looks like SDD — plus a change record any session or agent can resume, one independent review, and your sign-off at the end.",
    [
     "Spec",
     "Plan",
@@ -330,9 +363,34 @@
     "Independent review",
     "Your acceptance"
    ]
+  ],
+  [
+   "When security and irreversible effects are on the line, PCDD adds two independent reviews after the checks and your approval before anything is committed.",
+   [
+    "Spec",
+    "Plan",
+    "Tasks",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Context notes",
+    "Implement",
+    "Checks"
+   ],
+   [
+    "Approved specs",
+    "Tasks",
+    "Implement",
+    "Checks",
+    "Change record",
+    "Independent review",
+    "Your commit approval",
+    "Your acceptance"
+   ]
   ]
  ],
- "x_disclaimer": "Shapes follow each approach’s organizing idea; real implementations vary. We haven’t measured time or tokens yet — when we do, we’ll publish the method with the numbers.",
+ "x_disclaimer": "Shapes follow each approach’s organizing idea; real implementations vary. We haven’t compared time or tokens across approaches yet — when we do, we’ll publish the method with the numbers.",
  "f_h2": "Each change,<br>just enough process.",
  "f_lead": "Install in one line. Try it on your next change.",
  "f_star": "Star on GitHub",

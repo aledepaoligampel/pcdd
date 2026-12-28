@@ -1,24 +1,22 @@
-# Uso local de PCDD v0.8
+# Uso local de PCDD
 
 Es un solo programa, sin dependencias de runtime ni servicios. Publicado en PyPI como [`pcdd`](https://pypi.org/project/pcdd/). Licencia MIT.
 
 ## Instalar el comando
 
-En una línea, en macOS o Linux (descarga el programa y lo verifica; si `pcdd` ya estaba instalado con uv, lo actualiza con uv):
+En macOS o Linux, una línea descarga el programa y lo verifica:
 
 ```sh
 curl -fsSL https://pcdd.dev/install.sh | sh
 ```
 
-O con [uv](https://docs.astral.sh/uv/) o [pipx](https://pipx.pypa.io/), también en Windows, que instalan el mismo programa desde PyPI y lo agregan al `PATH`:
+En Windows, bajá `pcdd-x86_64-pc-windows-msvc.tar.gz` de la [última release](https://github.com/aledepaoligampel/pcdd/releases/latest), extraelo y poné `pcdd.exe` en una carpeta del `PATH`.
 
-```sh
-uv tool install pcdd
-# o
-pipx install pcdd
-```
+Si no encuentra `pcdd`, abrí una terminal nueva. Para actualizar, repetí el mismo paso. Si lo habías instalado con uv, la línea de arriba actualiza esa copia; con pipx, usá `pipx upgrade pcdd`.
 
-Si no tenés uv: `brew install uv` o `curl -LsSf https://astral.sh/uv/install.sh | sh` ([otras opciones](https://docs.astral.sh/uv/getting-started/installation/)). Para pipx: `brew install pipx && pipx ensurepath`. Abrí una terminal nueva para que `pcdd` quede en el `PATH`. Desde npm, el lanzador [`@pcdd-dev/cli`](https://www.npmjs.com/package/@pcdd-dev/cli) ejecuta la misma versión de PyPI con uv, sin instalarla: `npx @pcdd-dev/cli init`. Para la versión de `main`, con [Rust](https://rustup.rs/): `cargo install --git https://github.com/aledepaoligampel/pcdd`. Para actualizar: la misma línea del instalador, `uv tool upgrade pcdd` o `pipx upgrade pcdd`, según cómo lo instalaste. Después, desde el proyecto: `pcdd init --dry-run`, `pcdd init` y `pcdd doctor`.
+Con [Rust](https://rustup.rs/), `cargo install --git https://github.com/aledepaoligampel/pcdd` compila la versión de `main`.
+
+Después, desde el proyecto: `pcdd init --dry-run`, `pcdd init` y `pcdd doctor`.
 
 ## Ejecutar sin instalar
 
