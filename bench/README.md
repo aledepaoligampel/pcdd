@@ -7,6 +7,7 @@ Compara el mismo agente con y sin PCDD sobre un proyecto chico en Python, sin de
 - `requests.json`: cinco pedidos encadenados; cada uno lo atiende un agente nuevo.
 - `evaluate.py <proyecto> <ronda>`: controles ocultos acumulados hasta esa ronda, más la suite propia del proyecto.
 - `results/`: una corrida por archivo.
+- `latency.py nombre=comando ...`: latencia del CLI, para comparar dos versiones en un proyecto descartable. No usa agentes.
 
 Cada variante es una copia de `project/` en una carpeta temporal con su propio repositorio Git. El consumo de cada agente sale de `pcdd stats`. Una corrida por celda no alcanza para afirmar diferencias chicas: repetir antes de concluir.
 

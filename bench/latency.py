@@ -1,7 +1,7 @@
-"""Latency of whole CLI processes. Usage: python3 latency.py <fixtures dir> name=command ... [--rounds N]
+"""Latency of whole CLI processes. Usage: python3 bench/latency.py name=command ... [--rounds=N]
 
-Each command is a launcher prefix, such as "before=python3 /path/pcdd.py" or "rust=/path/binary". The
-fixtures directory holds fixtures.py of the Rust experiment, which builds the disposable projects.
+Each command is a launcher prefix, such as "before=python3 /path/pcdd.py" or "after=/path/pcdd". They run
+in turns on one disposable project, which the first command initializes.
 """
 import json
 import statistics
@@ -11,18 +11,17 @@ import tempfile
 import time
 from pathlib import Path
 
+from fixtures import CASES, LARGE, Project
+
 args = [item for item in sys.argv[1:] if not item.startswith('--rounds')]
 rounds = next((int(item.split('=')[1]) for item in sys.argv if item.startswith('--rounds=')), 40)
-sys.path.insert(0, args[0])
-from fixtures import CASES, Project, SIZES  # noqa: E402
-
-commands = {name: command.split(' ') for name, command in (item.split('=', 1) for item in args[1:])}
+commands = {name: command.split(' ') for name, command in (item.split('=', 1) for item in args)}
 
 
 def run(project, command, case, check=True):
     start = time.perf_counter_ns()
     result = subprocess.run([*command, '--json', '--project', str(project.root), *CASES[case]],
-                            cwd=Path(command[-1]).parent, env=project.env, capture_output=True)
+                            env=project.env, capture_output=True)
     elapsed = (time.perf_counter_ns() - start) / 1e6
     if check and result.returncode:
         raise SystemExit((command, case, result.stdout[-300:], result.stderr[-300:]))
@@ -30,8 +29,7 @@ def run(project, command, case, check=True):
 
 
 with tempfile.TemporaryDirectory(prefix='pcdd-latency-') as folder:
-    project = Project(Path(folder) / 'large', *SIZES['large'])
-    project.prime()
+    project = Project(Path(folder) / 'large', next(iter(commands.values())), *LARGE)
     for name, command in commands.items():  # Each version keeps its own gate receipt.
         run(project, command, 'gate')
     out = {}
