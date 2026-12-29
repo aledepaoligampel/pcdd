@@ -279,8 +279,16 @@ impl Ui {
             "init" | "update" => self.installed(data),
             "doctor" => {
                 self.say("healthy", &json!({"version": data["installed"]}), "success");
+                if let Some(model) = data["models"]["claude"]["review_medium"].as_str() {
+                    self.say("models_review", &json!({"model": model}), "secondary");
+                }
                 for warning in texts(&data["warnings"]) {
-                    self.say(if warning.starts_with("Living specs") { "specs_warning" } else { "gate_warning" }, data, "warning");
+                    let key = match warning {
+                        _ if warning.starts_with("Living specs") => "specs_warning",
+                        _ if warning.starts_with("The model") => "models_warning",
+                        _ => "gate_warning",
+                    };
+                    self.say(key, data, "warning");
                 }
             }
             "rollback" | "recover" => self.say("restored", data, "success"),
@@ -309,7 +317,7 @@ impl Ui {
         if list(&data["files"]).is_empty() {
             self.say("unchanged", data, "secondary");
         }
-        for (action, tone) in [("create", "success"), ("update", "warning"), ("preserve", "secondary")] {
+        for (action, tone) in [("create", "success"), ("update", "warning"), ("remove", "warning"), ("preserve", "secondary")] {
             for path in texts(&data["actions"][action]) {
                 self.print(&format!("  {}  {path}", self.styled(&self.plain(action), tone)));
             }

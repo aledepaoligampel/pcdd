@@ -45,6 +45,22 @@ fn valid_tests(value: &Value) -> bool {
         && value.get("files").is_some_and(truthy) && globs(value.get("files")) && within("max_ratio", false) && within("free_lines", true)
 }
 
+/// The model that the project chose for the reviewer of medium-risk changes in Claude Code.
+pub fn reviewer_model(config: &Value) -> Option<&str> {
+    config["models"]["claude"]["review_medium"].as_str()
+}
+
+/// It goes into the header of an agent file, so only what a model name uses is accepted.
+pub fn valid_models(config: &Value) -> bool {
+    let name = |value: &Value| value.as_str().is_some_and(|name| {
+        name.len() <= 200 && name.starts_with(|first: char| first.is_ascii_alphanumeric()) && !name.ends_with(':')
+            && name.chars().all(|item| item.is_ascii_alphanumeric() || "._:/@-[]".contains(item))
+    });
+    section(config, "models", &["claude"]).is_some_and(|agents| agents.iter().all(|(agent, roles)| {
+        roles.is_object() && section(&config["models"], agent, &["review_medium"]).is_some_and(|roles| roles.iter().all(|(_, value)| name(value)))
+    }))
+}
+
 pub fn valid_settings(config: &Value) -> bool {
     let inputs = section(config, "gate_inputs", &["files", "env", "commands"]);
     let risk = section(config, "risk", &LEVELS);
@@ -54,7 +70,7 @@ pub fn valid_settings(config: &Value) -> bool {
             strings(Some(value)).is_some_and(|items| *name != "files" || !items.iter().any(|item| item.contains(['*', '?'])))
         }))
         && risk.is_some_and(|risk| risk.iter().all(|(_, value)| globs(Some(value))))
-        && config.get("tests").is_none_or(valid_tests)
+        && config.get("tests").is_none_or(valid_tests) && valid_models(config)
 }
 
 /// Project-relative patterns: * stays inside a folder, ** crosses folders, a bare path also covers

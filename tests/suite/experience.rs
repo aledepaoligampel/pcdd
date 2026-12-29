@@ -5,7 +5,7 @@ use std::fs;
 use std::process::Command;
 
 /// Whether a text shows a message, whatever the values it was filled with.
-fn shows(text: &str, message: &str) -> bool {
+pub fn shows(text: &str, message: &str) -> bool {
     let messages: Value = serde_json::from_str(include_str!("../../src/pcdd_toolkit/locales/en.json")).unwrap();
     let fixed = regex::Regex::new(r"\{\w+\}").unwrap();
     let mut parts = fixed.split(messages[message].as_str().expect("a message"));

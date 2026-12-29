@@ -1,5 +1,6 @@
 //! Installation in a project: managed files, updates that can be undone, and recovery.
 use crate::args::Args;
+use crate::checks::{reviewer_model, valid_models};
 use crate::json::{base64, file_bytes, is_one, loads, truthy, unbase64};
 use crate::sys::{at, conflict, digest, find, invalid, is_link, native, realpath, replace, stat, Fail, Res};
 use serde_json::{json, Map, Value};
@@ -11,6 +12,9 @@ const BEGIN: &str = "<!-- pcdd:begin -->";
 const END: &str = "<!-- pcdd:end -->";
 const INTERNAL: [&str; 2] = [".pcdd/installation.json", ".pcdd/config.json"];
 const ADAPTERS: [(&str, &str); 3] = [("codex", ".agents"), ("claude", ".claude"), ("antigravity", ".agents")];
+/// Only installed when the project chooses its model.
+const REVIEWER: &str = ".claude/agents/pcdd-reviewer.md";
+const REVIEWER_TEXT: &str = include_str!("pcdd_toolkit/assets/agents/pcdd-reviewer.md");
 const CORE: &[u8] = include_bytes!("pcdd_toolkit/assets/core.md");
 pub const CHANGE: &str = include_str!("pcdd_toolkit/assets/change.md");
 const SKILLS: [(&str, &[u8]); 5] = [
@@ -229,19 +233,19 @@ impl Project {
         }
     }
 
-    fn transaction(&self, changes: &[(String, Vec<u8>)]) -> Res<()> {
+    fn transaction(&self, changes: &[(String, Option<Vec<u8>>)]) -> Res<()> {
         if changes.is_empty() {
             return Ok(());
         }
         let mut record = Map::new();
         for (name, data) in changes {
-            record.insert(name.clone(), json!({"before": self.read(name)?.map(|data| base64(&data)), "after": base64(data)}));
+            record.insert(name.clone(), json!({"before": self.read(name)?.map(|data| base64(&data)), "after": data.as_ref().map(|data| base64(data))}));
         }
         let record = file_bytes(&Value::Object(record));
         self.write(".pcdd/pending.json", Some(&record))?;
         // A crash leaves the journal for explicit recovery, not a false success.
         for (name, data) in changes {
-            self.write(name, Some(data))?;
+            self.write(name, data.as_deref())?;
         }
         self.write(".pcdd/last-update.json", Some(&record))?;
         self.write(".pcdd/pending.json", None)
@@ -263,10 +267,23 @@ impl Project {
             return conflict("Invalid adapters");
         }
         let files = manifest["files"].as_object();
-        if files.is_none_or(|files| files.keys().cloned().collect::<BTreeSet<_>>() != managed(&adapters, skills)) {
+        let mut expected = managed(&adapters, skills);
+        if skills == SKILLS.len() && has_claude(&adapters) && files.is_some_and(|files| files.contains_key(REVIEWER)) {
+            expected.insert(REVIEWER.into());
+        }
+        if files.is_none_or(|files| files.keys().cloned().collect::<BTreeSet<_>>() != expected) {
             return conflict("Invalid managed file list");
         }
         Ok(manifest)
+    }
+
+    /// The model of the installed reviewer, whose file is known to be intact.
+    pub fn installed_model(&self, manifest: &Value) -> Res<Option<String>> {
+        if manifest["files"].get(REVIEWER).is_none() {
+            return Ok(None);
+        }
+        let text = String::from_utf8(self.read(REVIEWER)?.unwrap_or_default()).unwrap_or_default();
+        Ok(text.lines().find_map(|line| line.strip_prefix("model: ")).map(str::to_owned))
     }
 
     pub fn verify_files(&self, manifest: &Value) -> Res<()> {
@@ -309,11 +326,19 @@ impl Project {
                 adapters
             }
         };
+        let config = self.load(".pcdd/config.json")?;
+        match &config {
+            None if previous.is_some() => return conflict("Missing project configuration"),
+            Some(config) if !is_one(config.get("schema")) || !config["gate"].is_array() || !valid_models(config) => {
+                return conflict("Invalid project configuration");
+            }
+            _ => {}
+        }
         let mut desired: Vec<(String, Vec<u8>)> = vec![(".pcdd/core.md".into(), CORE.to_vec())];
         let bridges = [("AGENTS.md", "Read \x60.pcdd/core.md\x60 for the workflow. Load only relevant skills."),
                        ("CLAUDE.md", "Read \x60AGENTS.md\x60 and \x60.pcdd/core.md\x60 before working on this project.")];
         for (name, text) in bridges {
-            if name == "AGENTS.md" || adapters.iter().any(|adapter| adapter == "claude") {
+            if name == "AGENTS.md" || has_claude(&adapters) {
                 desired.push((name.into(), bridge(self.read(name)?.unwrap_or_default(), text)?));
             }
         }
@@ -324,6 +349,12 @@ impl Project {
                     desired.push((name, content.to_vec()));
                 }
             }
+        }
+        if let Some(model) = config.as_ref().and_then(reviewer_model) {
+            if !has_claude(&adapters) {
+                return conflict("The model of the reviewer needs the claude adapter");
+            }
+            desired.push((REVIEWER.into(), REVIEWER_TEXT.replace("{{model}}", model).into_bytes()));
         }
         for (name, _) in &desired {
             // A file where a folder must go would fail halfway through the writes.
@@ -339,15 +370,8 @@ impl Project {
                 return conflict(format!("Unowned file already exists: {name}"));
             }
         }
-        if previous.is_none() && self.read(".pcdd/config.json")?.is_none() {
+        if config.is_none() && self.read(".pcdd/config.json")?.is_none() {
             desired.push((".pcdd/config.json".into(), file_bytes(&json!({"schema": 1, "gate": [], "database_gate": []}))));
-        }
-        match self.load(".pcdd/config.json")? {
-            None if previous.is_some() => return conflict("Missing project configuration"),
-            Some(config) if !is_one(config.get("schema")) || !config["gate"].is_array() => {
-                return conflict("Invalid project configuration");
-            }
-            _ => {}
         }
         let mut files = Map::new();
         for (name, data) in desired.iter().filter(|(name, _)| !INTERNAL.contains(&name.as_str())) {
@@ -355,7 +379,13 @@ impl Project {
         }
         let manifest = json!({"schema": 1, "version": VERSION, "adapters": adapters, "files": files});
         desired.push((".pcdd/installation.json".into(), file_bytes(&manifest)));
-        let (mut changes, mut actions) = (Vec::new(), json!({"create": [], "update": [], "preserve": []}));
+        let (mut changes, mut actions) = (Vec::new(), json!({"create": [], "update": [], "remove": [], "preserve": []}));
+        // The project no longer chooses a model; the file is intact, as checked above.
+        if previous.as_ref().is_some_and(|manifest| manifest["files"].get(REVIEWER).is_some())
+            && !desired.iter().any(|(name, _)| name == REVIEWER) {
+            actions["remove"] = json!([REVIEWER]);
+            changes.push((REVIEWER.to_owned(), None));
+        }
         for (name, data) in desired {
             let current = self.read(&name)?;
             let action = match &current {
@@ -365,7 +395,7 @@ impl Project {
             };
             actions[action].as_array_mut().expect("a list").push(json!(name));
             if action != "preserve" {
-                changes.push((name, data));
+                changes.push((name, Some(data)));
             }
         }
         if !args.dry_run {
@@ -386,7 +416,8 @@ impl Project {
             return conflict("No transaction to restore");
         };
         let everyone: Vec<String> = ADAPTERS.iter().map(|(name, _)| (*name).to_owned()).collect();
-        let allowed = managed(&everyone, SKILLS.len());
+        let mut allowed = managed(&everyone, SKILLS.len());
+        allowed.insert(REVIEWER.into());
         let mut changes = Vec::new();
         for (name, entry) in &record {
             if !allowed.contains(name) && !INTERNAL.contains(&name.as_str()) {
@@ -425,6 +456,10 @@ fn saved(entry: &Value, moment: &str) -> Res<Option<Vec<u8>>> {
 fn adapters_of(manifest: &Value) -> Vec<String> {
     let names = manifest["adapters"].as_array().map(|names| names.iter().map(|name| name.as_str().map(str::to_owned)).collect());
     names.flatten().unwrap_or_default()
+}
+
+fn has_claude(adapters: &[String]) -> bool {
+    adapters.iter().any(|adapter| adapter == "claude")
 }
 
 fn repeated(names: &[String]) -> bool {

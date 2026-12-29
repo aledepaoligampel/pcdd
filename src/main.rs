@@ -152,7 +152,12 @@ fn doctor(project: &Project) -> Res<Value> {
     if has_problems(&specs::specs_report(project)) {
         warnings.push("Living specs have problems; run pcdd specs");
     }
-    Ok(json!({"installed": manifest["version"], "cli": VERSION, "adapters": manifest["adapters"], "warnings": warnings}))
+    let model = project.installed_model(&manifest)?;
+    if model.as_deref() != checks::reviewer_model(&config) {
+        warnings.push("The model of the reviewer changed; run pcdd update");
+    }
+    let models = model.map_or_else(|| json!({}), |model| json!({"claude": {"review_medium": model}}));
+    Ok(json!({"installed": manifest["version"], "cli": VERSION, "adapters": manifest["adapters"], "models": models, "warnings": warnings}))
 }
 
 fn review(project: &Project, args: &Args) -> Res<Value> {

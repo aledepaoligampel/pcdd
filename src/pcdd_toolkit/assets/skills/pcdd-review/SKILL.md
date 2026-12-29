@@ -13,8 +13,8 @@ Launch when the focused tests of the change pass and you do not intend to edit i
 
 Give the reviewer the relevant specs, the risk, the diff including new files, how to run the project, and the checks already passed. Leave out your reasoning, the Log, and your conclusions.
 
-- **Medium: one reviewer**, with the focused assignment.
-- **High: two reviewers in parallel**, one for the code and one with the focused assignment applied to every spec in scope. Use the client's native code review if it has one.
+- **Medium: one reviewer**, with the focused assignment. If the client offers the `pcdd-reviewer` agent, use it without choosing another model: the project set its model.
+- **High: two reviewers in parallel**, one for the code and one with the focused assignment applied to every spec in scope. Use the client's native code review if it has one. Never use `pcdd-reviewer` for high risk.
 
 ## Focused assignment
 

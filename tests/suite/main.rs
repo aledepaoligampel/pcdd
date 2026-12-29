@@ -5,6 +5,7 @@ mod checks;
 mod experience;
 mod install;
 mod latency;
+mod models;
 mod npm;
 mod reviews;
 mod site;

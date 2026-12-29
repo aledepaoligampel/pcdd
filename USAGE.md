@@ -185,6 +185,23 @@ El proyecto puede declarar sus zonas delicadas y el nivel mínimo de revisión:
 
 `pcdd risk` compara los archivos cambiados desde HEAD, incluidos los nuevos, borrados y movidos, e informa el nivel mínimo. `--base main` compara desde el commit común con `main`. `*` no cruza carpetas, `**` sí, y una ruta sin comodines incluye todo lo que contiene. No se admiten `[]`, `{}` ni `!`. Si el change modifica las reglas, también valen las anteriores. El agente puede subir el nivel, no bajarlo: es una instrucción, no un bloqueo técnico. Sin `risk` en la configuración no hay mínimo y decide el agente.
 
+## Modelo del revisor en Claude Code
+
+Opcional. Un cambio de riesgo medio lo revisa un agente nuevo que, si no se indica otra cosa, usa el modelo de tu sesión. En `.pcdd/config.json` podés elegirle otro:
+
+```json
+"models": { "claude": { "review_medium": "sonnet" } }
+```
+
+Después ejecutá `pcdd update`, que crea `.claude/agents/pcdd-reviewer.md`, y abrí una sesión nueva para que Claude Code lo cargue. El valor es un alias (`sonnet`, `opus`) o un ID completo; PCDD no comprueba que exista ni que tu cuenta tenga acceso. Requiere el adaptador `claude`.
+
+- El riesgo alto se revisa siempre con el modelo de la sesión. El orquestador también es ese modelo: lo elegís al abrirla.
+- `pcdd doctor` muestra el modelo instalado y avisa si cambiaste la configuración y falta ejecutar `pcdd update`.
+- Para volver atrás, quitá la sección y ejecutá `pcdd update`: borra el agente. Si editaste ese archivo a mano, no lo pisa ni lo borra. No lo borres vos: es un archivo administrado y, si falta, `doctor` y `update` se detienen hasta que lo restaures.
+- Quien trabaje en el proyecto necesita una versión de PCDD que conozca esta opción; las anteriores rechazan la instalación sin escribir.
+
+En nuestra medición, con 16 defectos puestos a propósito en cuatro cambios de riesgo medio de un proyecto chico y 4 revisiones por cambio, Opus 5.6 informó 64 de 64 y Sonnet 5.6, 62 de 64 a la mitad del costo por revisión. Haiku 5.5 informó 60 y más defectos falsos, por eso no lo recomendamos. En un cambio difícil de riesgo alto Sonnet informó bastante menos que Opus. Son pocos casos: tomalo como orientación.
+
 ## Specs vivas: `pcdd specs`
 
 Opcional. Un change cuenta qué se pidió y qué se hizo; una spec viva dice qué reglas rigen hoy en un módulo, para no tener que releer sus changes. Va un archivo por módulo en `pcdd/specs/`, sólo con reglas de negocio (plata, stock, permisos, datos, contratos), no con pantallas ni estilo:

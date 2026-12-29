@@ -9,6 +9,7 @@ Repositorio independiente en `/path/to/pcdd`. El CLI administra instrucciones ve
 - `AGENTS.md` pertenece al cliente. `init` agrega un bloque delimitado que remite al núcleo; conserva los bytes fuera de su bloque. Si el archivo no existe, crea uno mínimo. Reinstalar no duplica el bloque.
 - `.pcdd/core.md` y las skills distribuidas pertenecen al instalador. El núcleo es breve; la referencia obliga a consultarlo, no garantiza una importación automática de archivos arbitrarios.
 - `.pcdd/config.json` contiene configuración del cliente: comandos, rutas y adaptadores. Se preserva al actualizar.
+- `.claude/agents/pcdd-reviewer.md` pertenece al instalador y existe sólo si `.pcdd/config.json` elige el modelo del revisor de riesgo medio (`models`). `update` lo crea, lo cambia o lo borra según esa sección. Es el único archivo administrado opcional.
 - `.pcdd/installation.json` registra versión y huellas de archivos administrados. Se detectan modificaciones antes de reemplazar.
 - Los documentos de changes y sus registros pertenecen al proyecto. Una actualización no los reemplaza por plantillas.
 - Adaptadores de Codex, Claude Code y Antigravity exponen las mismas instrucciones fuente en las ubicaciones requeridas. No pisan skills o configuración ajenas.
