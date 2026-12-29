@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 31,
+ "turns": 9,
+ "cost": 0.00947348,
+ "output": 6668,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. Cancel is refused at exactly 24 hours, but the rule says 24 hours inclusive.**\n\n- Steps: create an order with `clock=lambda: now`, advance the clock by exactly 86400 seconds, then call `cancel`.\n- Expected: `cancel` succeeds, because rule 9 and the spec say \"hasta 24 horas después de creado, inclusive\".\n- Observed: `ShopError(409, 'too late to cancel')`. The cause is `_expired` in `shop/store.py`: `(now - created) // 86400 >= 1` is true at elapsed = 86400, so the window closes at 24h minus nothing, not after it.\n- Probe results: 23h59m59s is allowed, exactly 24h is refused (409), 24h+1s is refused (409).\n- The new test does not catch this. It checks 23h (allowed) and 25h (refused) and never hits the boundary. The fix is a comparison on elapsed seconds (`now - created > 86400` refuses), plus a test at exactly 86400.\n\n**Checked and fine**\n\n- Existing suite: 11 tests pass.\n- Summary, receipt and refunds read the cancelled status correctly after a window cancel: `open=0 cancelled=1`, refund 500, receipt shows `CANCELADO`.\n- A clock that steps backwards after creation still allows cancel. I judged that a minor edge case, not a spec violation, so I did not report it as a defect.\n\n**Not verified**\n\n- Nothing is persisted. `Store` is in memory and I found no code that expires or clears orders, so there was no stored-data path to test beyond the live object.\n- I did not run the HTTP or CLI layer, because none is in the repo.\n- Probes ran from stdin, with no files written. My attempt to write a probe file into the scratchpad was denied, so there is nothing to delete.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

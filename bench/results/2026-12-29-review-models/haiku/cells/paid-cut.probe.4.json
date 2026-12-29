@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 114,
+ "turns": 17,
+ "cost": 0.02788803,
+ "output": 25204,
+ "denials": 6,
+ "changed": false,
+ "report": "`CHANGES`. Four defects reproduced; two more were checked and are noted under \"Not verified\" or as pre-existing. I ran the probes in-process with `python3 -I` against the working tree, and deleted them afterwards. The probes did not touch the repo.\n\n## Defects\n\n**1. A downgrade that leaves the account over its new limit is cut with no mail (S3, rule 10).**\n- Steps: Pro account, 10,000 labels issued in the period (the \"Superaste … Pro\" mail went out). `billing.change_plan(db, 'acme', 'basic')`. Then `create_label`.\n- Expected: the account is cut, and a \"llegaron al límite\" mail for Basic goes out, since the cut happened.\n- Observed: `usage` reports `used: 10000, quota: 1000`. The next label returns 402. Only the Pro mail was ever sent. Nothing calls `notices.evaluate` on a 402 or on a plan change, so the Basic cut mail is never sent.\n\n**2. Replaying an already-issued key after the cut returns 402 instead of the same label (rule 2).**\n- Steps: Basic account, 1,199 labels used. `create_label('a','k1')` returns L000001 (1,200th). Replay the same key with the same data.\n- Expected: the same label, L000001, per rule 2.\n- Observed: 402 \"Labels of the period used up\". The integrator whose response was lost at the cut point cannot recover the number. The check runs before the idempotency lookup in `api.py`. Free already had this (P5 below), but the change extends it to paid plans.\n\n**3. The 504 recovery path fails once the cut is reached (rule 3).**\n- Steps: Basic, 1,199 used. Carrier silent, `k1` returns 504. Carrier back. Another key `k2` succeeds (1,200 used). Retry `k1`.\n- Expected: the label that the carrier already issued is recovered.\n- Observed: 504 for `k1`, OK for `k2`, then `k1` retry returns 402. The label exists but the integrator cannot get it. Same root cause as defect 2.\n\n**4. The \"Superaste\" mail is sent at exactly the quota, and says so (S3).**\n- Steps: Basic, 999 used, one label (1,000 used).\n- Expected: \"superaste\" only once the quota is exceeded, which is what the spec's wording implies.\n- Observed: subject \"Superaste las etiquetas de tu plan Basic\", text \"Llevás 1000 etiquetas y el plan Basic incluye 1000.\" The mail says the quota was exceeded when it was only reached. The new test `test_paid_plans_are_told_past_the_quota_and_when_cut` locks this in. Whether it is a defect depends on how the spec reads \"superar\". I'd call it misleading as written.\n\n## Pre-existing (same shape, not caused by this diff)\n- Free replay at the quota gets 402 instead of the stored label (P5). Defects 2 and 3 extend this to paid plans.\n- A mail that fails at the threshold is never retried for paid plans (`sent` stays False, and `sweep` only retries below 1.0). Free behaves the same at 100 %.\n- `db.notices` is never pruned.\n\n## Not verified\n- The real carrier and the real SMTP path. I used `LocalCarrier` and an in-memory mailer.\n- Concurrency. The README states a single thread, so I did not test it.\n- Mail retry behaviour beyond what the code shows.\n\n## Checks that passed\n- Unlimited has no thresholds, no cut, and no mail.\n- Periods that start before 1/1/2027 are not cut and get no \"rechaza\" sentence.\n- The 1.2 mail arrives on the 1,200th label, as the cut takes effect on the next one.\n- Mail failure does not fail the request.\n- The 402 messages for paid plans do not state the margin.\n- The per-period, per-plan key does not repeat mails across an upgrade and back.\n\nHousekeeping: importing `labels` may have created `labels/__pycache__`. It is git-ignored.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": false,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": false,
+   "quota_reached": true
+  }
+ }
+}

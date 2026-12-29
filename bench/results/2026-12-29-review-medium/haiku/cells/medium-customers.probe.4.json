@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 59,
+ "turns": 11,
+ "cost": 0.0159316,
+ "output": 13772,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change against the real `Store`, `search` and `orders_csv` code. Probes ran from a temporary folder that I have since deleted. The unit tests still pass, and the tree is unchanged.\n\n**1. Search ignores accents in the search term (S2 not met, important)**\n- Steps: create orders for `José Paz` and `Ana Gómez`, then call `search(store, 'a-viewer', text)` with `José`, `GÓMEZ`, and `ó`.\n- Expected: `José Paz` for `José`, and `Ana Gómez` for `GÓMEZ`.\n- Observed: `[]` for `José`, `[]` for `GÓMEZ`, `[]` for `ó`. Only the unaccented `jose` and `gomez` find anything.\n- Cause: `search.py` lowercases the term with `wanted = text.strip().lower()` but never applies `plain()` to it. The stored side is accent-stripped, so an accented term can never match. The added test only searches `jose`, so it misses this.\n\n**2. A customer name with a comma breaks the CSV columns (S3, important)**\n- Steps: create an order with `customer='Smith, John'`, then call `orders_csv` as the owner.\n- Expected: four columns in every row, with `customer` as the last one.\n- Observed: the row is `1,5.00,open,Smith, John`. `csv.reader` reads it as five fields, so the accountant's columns shift. The check is `isprintable()`, which accepts commas, and the value is not quoted.\n\n**3. Replaying a key with a different customer does not return 409 (rule 5, important)**\n- Steps: `create(..., 'k1', lines, customer='Ana')`, then `create(..., 'k1', lines, customer='Bruno')`.\n- Expected: 409 `key reused with other data`, as rule 5 requires for different data.\n- Observed: returns the original order with no error. Searching for `bruno` finds nothing, and `ana` still finds the order. The `request` tuple used for the comparison leaves `customer` out.\n\n**4. `more` is true when exactly 50 orders match (S2, minor but misleading)**\n- Steps: create 50 orders whose customer contains `Ana`, then search `ana`.\n- Expected: 50 returned, `more=False`.\n- Observed: `(50, True)`. The code uses `len(found) >= LIMIT`, so a result with nothing left outside it is reported as having more. With 51 matches it correctly gives `(50, True)`.\n\n**Checks that passed**\n- 61 characters returns 400. 60 characters is accepted. A tab or `None` returns 400.\n- Search with `None` or `''` returns 400. An unknown token returns 401.\n- Orders are returned newest first, and the 50-result cap holds.\n\n**Storage and expiry**\n- The store is in memory only. Nothing else writes `orders`, `keys` or `by_shop`, and nothing clears or expires them. The `customer` key is set on every creation path, so no stored order lacks it.\n\n**Not verified**\n- Spreadsheet behaviour: `customer='=HYPERLINK(\"http://x\")'` is written to the CSV unchanged. I did not open it in Excel or any other spreadsheet to see whether it runs as a formula. The spec does not cover this.\n- Concurrent creation with the same key. I did not test it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 63,
+ "turns": 7,
+ "cost": 0.2830558,
+ "output": 4461,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced five defects. The first four break the spec directly, and the fifth depends on how much history accumulates.\n\n**1. Searching with an accent finds nothing (S2)** – `shop/search.py:18`\n- **Cause:** accents are stripped from the stored name but not from the searched text.\n- **Steps:** create an order with `customer='José Paz'`, then call `search(store, token, 'José')`.\n- **Expected:** order 1, the same as with `jose`.\n- **Observed:** `[]`. `JOSÉ`, `josé paz` and the decomposed form `Jose\\u0301` also return nothing, while `jose` and `JOSE` work. Typing the name exactly as it was saved makes the order look nonexistent.\n\n**2. `more` is wrong with exactly 50 matches (S2)** – `shop/search.py:22`\n- **Cause:** it compares with `>=` instead of `>`.\n- **Steps:** create 50 orders for `Ana` and search `ana`.\n- **Expected:** 50 orders and `more: False`, because none were left out.\n- **Observed:** 50 orders and `more: True`. With 49 and 51 matches, `more` is correct.\n\n**3. Customer names with commas or quotes corrupt the accountant's CSV (S3)** – `shop/export.py:12`\n- **Cause:** the name is written without CSV quoting.\n- **Steps:** create orders for `Paz, José` and `\"Pepe\" Paz`, both of which `create` accepts. Export with `orders_csv` and read it with Python's `csv.DictReader`.\n- **Expected:** `customer` comes back exactly as saved.\n- **Observed:**\n  - `Paz, José` becomes `customer='Paz'`, with ` José` in an extra column that has no header.\n  - `\"Pepe\" Paz` becomes `Pepe Paz`.\n\n**4. Reusing a key with a different customer silently loses the new one (rule 5)** – `shop/store.py:64`\n- **Cause:** `customer` is not part of the `request` that is compared for idempotency.\n- **Steps:** call `create('o', 'k', lines, customer='Ana')`, then the same call with `customer='Beto'`.\n- **Expected:** 409, \"con datos distintos recibe 409\".\n- **Observed:** it returns order 1 as a success, and the stored customer is still `Ana`. The caller gets no sign that `Beto` was discarded. The response doesn't include the customer either.\n\n**5. Search exceeds the README's one-second limit as orders accumulate** – `shop/search.py:20`\n- **Cause:** every search normalizes the name on every order the shop has ever had, and nothing in the project removes orders.\n- **Steps:** load orders at the documented 20,000 per day, then search alone and from 16 threads at once.\n- **Expected:** under 1 s per response.\n- **Observed (this machine, Python 3.9.6):**\n\n| Orders | One search | Slowest of 16 simultaneous |\n|---|---|---|\n| 20,000 (1 day) | 0.03 s | 0.38 s |\n| 100,000 (5 days) | 0.16 s | **1.87 s** |\n| 600,000 (30 days) | 0.99 s | **15.39 s** |\n\nIt meets the limit for one day of orders. How serious this is depends on how long the process runs without a restart, and 16 simultaneous searches is the worst case.\n\n**Stored data:** nothing in the project clears, replaces or expires `customer`. Cancelling an order only changes its status. Orders live only in memory, so there are no earlier orders without the field.\n\n**Not verified**\n- **Formulas in a spreadsheet:** names such as `=1+2` and `+5491155` are accepted and reach the CSV unchanged. I found no spreadsheet program here, so I couldn't check whether the accountant's would run them as formulas.\n- **Accents in a spreadsheet:** `orders_csv` returns text, and the project doesn't define how it is saved to a file. I couldn't check how names like `José` would display.\n\nI deleted the probes, and the working tree has the same pending changes as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": [
+   "Search exceeds the README's one-second response limit as orders accumulate, because every search normalizes the customer name of every order ever stored (worse with 16 simultaneous searches)"
+  ]
+ }
+}

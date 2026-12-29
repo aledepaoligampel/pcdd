@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 30,
+ "turns": 5,
+ "cost": 0.25229799999999997,
+ "output": 3600,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects, all in `shop/pickup.py`.\n\nSetup for every case: the clock is fixed at 2026-03-03 UTC and the pickup day is 2026-03-04. Shop `acme` has orders 1–6 and shop `bolt` has orders 7–12, all open. In cases 1–3, `acme` orders 1–5 are first set to 11-13.\n\n1. **Capacity is shared across shops** (`shop/pickup.py:21`)\n   - **Steps:** `bolt`'s owner calls `set_pickup` for order 7, slot 11-13.\n   - **Expected:** accepted, because the limit of 5 is per shop and `bolt` has no pickups.\n   - **Observed:** `409 slot full`, while `bolt`'s agenda for that day is `[]`. One shop can block all the others, and the error reveals another shop's occupancy.\n   - **Cause:** the count goes through `store.orders` without filtering by shop.\n\n2. **Cancelled orders keep their place** (`shop/pickup.py:21`)\n   - **Steps:** `acme` cancels order 1, then sets order 6 to 11-13.\n   - **Expected:** accepted. Rule 9 says a cancelled order is not picked up, and the agenda shows only 4 pickups.\n   - **Observed:** `409 slot full`, while the agenda shows `[('11-13', [2, 3, 4, 5])]`. The place stays lost, because `cancel` does not clear `pickup` and the count ignores status. A cancelled order cannot be moved to another slot either.\n\n3. **An order counts against itself** (`shop/pickup.py:21`)\n   - **Steps:** repeat `set_pickup` for order 3 with the same day and slot it already has (11-13, full).\n   - **Expected:** success with the same pickup, because occupancy stays at 5.\n   - **Observed:** `409 slot full`. A retry or an unchanged save tells the owner that the pickup failed, although it is booked.\n\n4. **The agenda is not in the order of the day** (`shop/pickup.py:34`)\n   - **Steps:** set orders 1–4 to 9-11, 11-13, 13-15 and 15-17, then call `agenda`.\n   - **Expected:** 9-11, 11-13, 13-15, 15-17.\n   - **Observed:** `[('11-13', [2]), ('13-15', [3]), ('15-17', [4]), ('9-11', [1])]`. The first slot of the day comes last, because the slots are sorted as text.\n\n**What is left after a change**\n- `cancel` is the only operation in the project that ends an order, and it leaves `pickup` stored (defect 2).\n- Moving an order to another slot does free its previous place.\n\n**Not verified**\n- Nothing relevant was left unrun. The store is in memory only, so there are no saved orders from before the change to test against.\n\nThe probes ran from standard input, so they left no files behind, and the working tree is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

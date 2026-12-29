@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 35,
+ "turns": 7,
+ "cost": 0.34494119999999995,
+ "output": 3986,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects, all in `shop/closing.py`. Times are Argentina time and amounts are in cents.\n\n**1. From 21:00, \"today\" is already tomorrow** (`shop/closing.py:14`)\n- **Steps:** create an order for 1000 on 2026-03-03 at 20:59. Call `closing(store, token)` without a day at 21:00 or 23:59 on the same date.\n- **Expected:** `day` 2026-03-03, `created` 1, `sold` 1000.\n- **Observed:** `day` 2026-03-04, with every figure at 0. At 20:59 the result was correct.\n- **Cause:** the default day is taken from the UTC date, not the Argentina one. The panel shows an empty close for the last three hours of each day, when a day is normally closed.\n\n**2. A negative net is printed with the wrong amount** (`shop/closing.py:28`, using `format_cents` in `shop/money.py`)\n- **Steps:** create an order on March 3, cancel it on March 4 with no sales that day, and call `closing_text` for March 4.\n\n| `net` | Expected | Observed |\n|---|---|---|\n| -1050 | `Neto: -10.50` | `Neto: -11.50` |\n| -50 | `Neto: -0.50` | `Neto: -1.50` |\n| -1000 | `Neto: -10.00` | `Neto: -10.00` (correct) |\n\n- **Cause:** `format_cents` uses `//` and `%`, which don't work for negative values. Until now no amount could be negative. The spec allows it, because refunds include orders from earlier days. `closing()` itself returns the right number; only the text is wrong.\n\n**3. An order created exactly at midnight counts in two days** (`shop/closing.py:17`)\n- **Steps:** create an order for 1000 on 2026-03-04 at 00:00:00, then ask for the close of March 3 and of March 4.\n- **Expected:** it appears only on March 4.\n- **Observed:** both days return `created` 1, `sold` 1000 and `net` 1000, so the sale is counted twice.\n- **Cause:** the filter for created orders uses `<= end`, while the one for cancelled orders uses `< end`.\n- **Likelihood:** rare with `time.time()`, because it needs the exact instant. It is more likely with a clock in whole seconds.\n\n**4. The average rounds some halves down** (`shop/closing.py:23`)\n- **Steps:** create two orders on the same day, for 1000 and 1001 (real average 1000.5).\n- **Expected:** 1001, shown as `10.01`. The project rounds halves up (`half_up` in `shop/money.py`, rule 4).\n- **Observed:** 1000, shown as `10.00`.\n- **Cause:** Python's `round` sends halves to the nearest even number.\n- **Caveat:** the effect is one cent, and rule 4 literally covers order totals. Applying it to the average is my reading of the project's convention.\n\n**Stored data:** nothing in the project clears, replaces or expires `cancelled_at`. An order can't be reopened, and a second cancel gets a 409 before the date is touched. Orders live only in memory, so no older orders lack the field.\n\n**Not verified:** how the real panel displays this text, because the repository has no panel code.\n\nI deleted the probe, and the working tree has only the original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

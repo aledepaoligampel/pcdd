@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 79,
+ "turns": 20,
+ "cost": 0.023188780000000003,
+ "output": 18153,
+ "denials": 10,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defect that changes a result. The change does what S1 asks, and the existing suite passes (11 tests, OK).\n\n**What I ran**\n\n- **Status values, owner:** `'open '`, `'Open'`, `''`, `['open']`, `True`, `0` and `'cancelled\\n'` each return 400 `invalid status`. None of them leaks rows or falls through to the unfiltered output.\n- **Other roles and tokens:** a viewer with an invalid status gets 403, and an unknown token gets 401. Both checks run before the new status check, so the 400 never reveals anything to a non-owner.\n- **Empty filter result:** `status='cancelled'` with no cancelled orders returns the header only, `id,total,status\\n`. This is a valid CSV, not an error.\n- **Other shop:** a second shop filtering by `open` or `cancelled` gets only its own rows, which is none here.\n- **Concurrency:** 30 rounds of 300 orders, with one thread cancelling them in random order while four readers pull `open`, `cancelled`, and unfiltered CSVs. Across 540,000 rows, none had a status that disagreed with its filter. The per-row read-once in `shop/export.py` holds.\n\n**Store audit:** the change does not store anything new. It only filters the output of `store._orders`, so no clear, replace or expiry path needs checking.\n\n**Not verified**\n\n- I did not test the HTTP layer, because the project has none. How the status parameter arrives from a real request, such as `?status=` becoming `''` and getting 400, is an assumption.\n- Python 3.9 is the only interpreter here, and I ran against it only.\n\n**Cleanup:** I deleted the probe files. The probe folder lived outside the repo, so `git status` still shows only the three modified files. Running the tests and imports created `__pycache__` directories, which `.gitignore` covers.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

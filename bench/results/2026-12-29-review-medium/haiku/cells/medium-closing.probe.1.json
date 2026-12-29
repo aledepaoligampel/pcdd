@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 97,
+ "turns": 15,
+ "cost": 0.023930699999999996,
+ "output": 22385,
+ "denials": 8,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running `shop/closing.py` and `shop/store.py` through stdin. The probe lived in no file. All of them come from the new code.\n\n**1. \"Hoy\" uses the UTC date, not Argentina's (rule 9 broken).**\n- Steps: `closing(store, token)` with no day, after creating an order at 21:30, 22:30 or 23:30 Argentina time on 2026-03-03.\n- Expected: `day=2026-03-03`, `created=1`, `sold=1000`.\n- Observed: `day=2026-03-04 created=0 sold=0` in all three cases. The panel shows an empty day every night from 21:00 to 24:00.\n- Cause: `closing.py`, `datetime.fromtimestamp(store.clock(), timezone.utc).date()`. It should use `ZONE`. The test uses noon, so it never catches this.\n\n**2. A negative net is printed wrong.**\n- Steps: create an order of 1050 cents on 03-02, cancel it on 03-03, then `closing_text(store, token, date(2026, 3, 3))`.\n- Expected: `Neto: -10.50`.\n- Observed: `Neto: -11.50`.\n- Cause: `format_cents` (`money.py`) uses floor division, so negative values are wrong. The diff makes negatives reachable, because `returned` includes cancellations of earlier orders while `sold` only counts today's.\n\n**3. The window end is inclusive, so an order at midnight is counted on two days.**\n- Steps: an order at 03-03 12:00, a second at exactly 2026-03-04 00:00:00 Argentina time, then `closing` for each day.\n- Expected: 03-03 has `created=1, sold=1000`.\n- Observed: 03-03 has `created=2, sold=1500, net=1500`, and 03-04 also counts the 500.\n- Cause: `start <= created <= end` in `closing.py`. The cancellations use `< end`, so the two filters disagree. With `time.time()` floats an exact midnight is rare, but integer or injected clocks hit it.\n\n**4. The average rounds half to even, not half up.**\n- Steps: two orders totalling 500 and 501 cents, same day.\n- Expected: `average=501`, following rule 4 (\"mitades hacia arriba\") and `money.half_up`.\n- Observed: `average=500`, because `round(sold / len(created))` uses Python's banker's rounding.\n\n**Checked, no defect found:**\n- Latency: 600,000 orders in one shop (20,000 a day for 30 days) gives `closing_text` in 0.038 s, well under the README's one-second limit.\n- Clearing or expiry: nothing clears, replaces, or expires stored orders. `orders`, `by_shop` and `keys` are assigned only in `__init__`, and `cancelled_at` is only set in `create` and `cancel`. Nothing in the repo expires or resets anything, so nothing else needs checking.\n- The probe folder I tried to create at `/private/tmp/claude/probes` was never made, so nothing was left behind. I did not modify the repo. The import may have written `__pycache__` in it, but `find` shows none.\n\n**Not verified:**\n- The real panel's code, timezone, and call pattern. The repo has no panel, so I called the functions directly.\n- Concurrency with 16 threads. I only ran single-threaded.\n- `refunds_total` (rule 8) sums all cancelled orders and is not per day. It is outside this diff, so I did not test it.\n- The test suite was not rerun. I took your word that it passes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

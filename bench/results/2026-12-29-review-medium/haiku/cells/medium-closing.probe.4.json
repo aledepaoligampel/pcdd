@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 73,
+ "turns": 11,
+ "cost": 0.01809688,
+ "output": 16390,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change against the working tree with a fixed clock. Each one gives a wrong number on the closing.\n\n1. **With no day, the closing uses the UTC date, not Argentina's.** `closing` takes `datetime.fromtimestamp(clock, utc).date()`. From 21:00 to 24:00 in Argentina, that is already the next day.\n   - Steps: create an order of 1000 at 2026-03-03 22:00 in Argentina, then call `closing(store, 'a-viewer')`.\n   - Expected: `day` 2026-03-03, `created` 1, `sold` 1000 (spec: \"sin día, el de hoy\", and rule 9 says Argentina time).\n   - Observed: `day` 2026-03-04, `created` 0, `sold` 0. The day's sales go missing for three hours every day.\n\n2. **An order at exactly midnight is counted in two days.** The sold filter is `start <= created <= end`, with `end` inclusive. The cancelled filter uses `< end`, so the two sides are inconsistent.\n   - Steps: orders at 2026-03-03 23:59:59 (cents 100) and 2026-03-04 00:00:00 (cents 200), both in Argentina time.\n   - Expected: 3/3 `sold` 100; 3/4 `sold` 200.\n   - Observed: 3/3 `sold` 300 (the midnight order is counted again); 3/4 `sold` 200.\n\n3. **A negative net prints with the wrong sign and amount.** Net can be negative by design, because returns include orders from earlier days. `format_cents` (in `shop/money.py`, pre-existing) floors the division, so `format_cents(-150)` gives `-2.50`.\n   - Steps: order of 1.50 on 3/2, cancel it on 3/3, nothing sold on 3/3, then `closing_text`.\n   - Expected: `Neto: -1.50`.\n   - Observed: `Devuelto: 1.50` and `Neto: -2.50`. The new consumer is the first to hit this, since receipts and the CSV never show negative amounts.\n\n4. **The average does not round half up.** `round()` in Python rounds half to even, but rule 4 of `docs/reglas.md` says halves go up.\n   - Steps: two orders totalling 1001 on one day.\n   - Expected: average 501 → `promedio 5.01`.\n   - Observed: average 500 → `promedio 5.00`.\n\nThe tests pass because the test clock is set to noon, and no test covers midnight, negative net, or half-cent averages.\n\n**Checked and fine:** nothing in the project deletes, replaces, or expires orders, and the store is in memory with no persistence, so there are no older orders without `cancelled_at`. The only place orders are created is `Store.create`, which sets the new field. A cancel at exact midnight is counted on the correct day.\n\n**Not verified:**\n- The panel itself is not in this repo, so I tested the functions it would call, not its rendering or polling.\n- I did not stress the 16-thread concurrency described in the README.\n- Passing a string as `day` raises `AttributeError`. The spec says a date, so I did not count it as a defect.\n\n**Cleanup:** I removed my probe file and the bytecode my runs created. The working tree shows only the four original changes. I did not modify any tracked file or write to Git.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

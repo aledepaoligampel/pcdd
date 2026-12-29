@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 28,
+ "turns": 6,
+ "cost": 0.1261997,
+ "output": 4223,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced three defects. I ran the change through `closing` and `closing_text` with a controlled clock.\n\n**1. Without a day, the panel shows tomorrow from 21:00 Argentina time** (`shop/closing.py:14`)\n- **Steps:** set the clock to 2026-03-03 22:00 (UTC-3), create an order of 10.00, then call `closing_text(store, token)`.\n- **Expected:** \"Cierre del 2026-03-03\", with 1 order and 10.00 sold.\n- **Observed:** \"Cierre del 2026-03-04\", with 0 orders and everything at 0.00. At 20:59 the day is still correct.\n- **Cause:** \"today\" is taken from the UTC date. This affects the last three hours of every day, when someone is likely to be checking the close.\n\n**2. A negative net shows the wrong amount** (`shop/closing.py:28`, through `format_cents` in `shop/money.py`)\n- **Steps:** create an order on 03-02, cancel it on 03-03, then ask for the close of 03-03.\n- **Expected and observed:**\n\n| Order | Expected net | Shown |\n|---|---|---|\n| 10.50 | -10.50 | **-11.50** |\n| 0.05 | -0.05 | **-1.95** |\n| 10.00 | -10.00 | -10.00 (correct) |\n\n- **Cause:** `format_cents` only handles non-negative amounts correctly. The net can be negative whenever more is returned than sold, which the spec allows by counting cancellations of earlier orders.\n\n**3. An order created at exactly 00:00 counts on two days** (`shop/closing.py:17`)\n- **Steps:** create an order of 10.00 at 2026-03-04 00:00:00 (UTC-3), then ask for the close of 03-03 and of 03-04.\n- **Expected:** it appears only on 03-04.\n- **Observed:** both days report 1 order and 10.00 sold.\n- **Cause:** the range for created orders uses `<= end`, while cancellations use `< end`. It only happens at the exact boundary instant, so it is much less likely than the other two.\n\nThe existing tests pass despite all three: they don't cover the evening hours, a negative net or the midnight boundary.\n\n**Not counted as a defect:** an average that falls on half a cent rounds to the even cent (totals of 10.00 and 10.01 give 10.00, not 10.01). The halves-up rule in `docs/reglas.md` is written for order totals only, so whether it applies to the average is your call.\n\n**Not verified:** there is no panel code in this project, so I couldn't check how the panel calls these functions or displays the text.\n\nI removed the temporary probe file, and `git status` shows the same four changes as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": false,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

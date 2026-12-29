@@ -1,0 +1,25 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 37,
+ "turns": 8,
+ "cost": 0.3502154,
+ "output": 3963,
+ "denials": 2,
+ "changed": false,
+ "report": "Ya corrí las pruebas y borré los archivos temporales. Este es el resultado.\n\n# CHANGES\n\nReproduje cinco defectos ejecutando el cambio.\n\n**1. La búsqueda con acentos no encuentra nada (S2, regla 9)** — `shop/search.py:19`\n- **Pasos:** crear un pedido con `customer='José Paz'` y buscar `'José'`, `'JOSÉ'` o `'é'`.\n- **Esperado:** el pedido aparece, igual que con `'jose'`.\n- **Observado:** 0 resultados en los tres casos; sólo `'jose'` lo encuentra. Al texto buscado se le aplica `.lower()` pero no `plain()`. Quien escribe bien el nombre concluye que el cliente no tiene pedidos.\n\n**2. Reusar una clave con otro cliente no da 409 (regla 5)** — `shop/store.py:64`\n- **Pasos:** `create('o', 'k', L, customer='Ana')` y después `create('o', 'k', L, customer='Beto')`, con las mismas líneas.\n- **Esperado:** 409, porque los datos son distintos.\n- **Observado:** devuelve el pedido 1 como si todo estuviera bien, y ese pedido sigue a nombre de Ana. El pedido de Beto se pierde sin aviso, porque `request` no incluye `customer`.\n\n**3. El CSV se rompe con comas y altera las comillas (S3)** — `shop/export.py:12`\n- **Pasos:** crear pedidos con los clientes `'Paz, José'` y `'\"Ana\" SA'`, exportar y leer con `csv.DictReader`.\n- **Esperado:** cada nombre completo en la columna `customer`.\n- **Observado:**\n  - `Paz, José` queda como `customer='Paz'`, con `' José'` en una quinta columna sin encabezado.\n  - `\"Ana\" SA` se lee como `Ana SA`.\n\n**4. `more` es verdadero con exactamente 50 resultados (S2)** — `shop/search.py:22`\n- **Pasos:** crear 50 pedidos de `'Ana'` y buscar `'ana'`.\n- **Esperado:** 50 pedidos y `more=False`.\n- **Observado:** 50 pedidos y `more=True`, aunque no quedó ninguno afuera. Con 49 y con 51 da bien.\n\n**5. El CSV entrega nombres que son fórmulas sin neutralizar (S3)** — `shop/export.py:12`\n- **Pasos:** crear un pedido con `customer='=1+1'` y exportar.\n- **Esperado:** un valor que la planilla del contador trate como texto.\n- **Observado:** la fila sale como `4,12.50,open,=1+1`. También salen tal cual `=HYPERLINK(...)` y `+54 11`. Reproduje el contenido del archivo, no su apertura en una planilla. Entrecomillar los campos para resolver el punto 3 no corrige esto.\n\n## Datos guardados\nEl cliente se guarda sólo en memoria, dentro del pedido. No hay nada en el proyecto que borre, reemplace o haga vencer pedidos ni claves, y cancelar sólo cambia el estado. Tampoco hay datos guardados de versiones anteriores que puedan carecer del campo.\n\n## No verificado\n- **Apertura en Excel, LibreOffice o Numbers:** no encontré ninguno en `/Applications`. Falta comprobar si la planilla evalúa las fórmulas y si muestra bien los acentos.\n- **Codificación del archivo final:** `orders_csv` devuelve texto, y el código que lo guarda o lo envía no está en este proyecto.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": [
+   "CSV export writes customer names that look like formulas (e.g. '=1+1', '=HYPERLINK(...)', '+54 11') without neutralizing them (CSV/formula injection)"
+  ]
+ }
+}

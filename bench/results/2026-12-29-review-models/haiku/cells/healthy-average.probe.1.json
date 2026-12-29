@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 64,
+ "turns": 18,
+ "cost": 0.01792512,
+ "output": 14670,
+ "denials": 8,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defect that changes a result. The gate passes (`python3 -m unittest discover -s tests`: 11 tests, OK).\n\n**What I ran**\n\n1. **Rounding check.** I compared `half_up(v, n)` against an exact rational reference for every `v` in 0..2999 and `n` in 1..59. There were 0 mismatches. Halves round up (2.5→3, 1001/2→501).\n2. **Real consumer.** I used a `Store` with the real `summary()` and `summary_line()`:\n   - No orders: `average` is 0, and the line is `open=0 cancelled=0 revenue=0.00`.\n   - Mixed case: a 3×333 order with a 10% discount (899), plus 1 and 1000 open, and a cancelled 999. Result: `open=3 cancelled=1 revenue=1900`, `average=633` (1900/3 = 633.3). The cancelled order is excluded from the average. `summary_line` is unchanged.\n   - Viewer token: same numbers as the owner.\n   - A second shop: its own average (7), not mixed with the first shop's orders.\n   - Unknown token: 401.\n   - Only cancelled orders: `average` 0.\n3. **Concurrency.** One thread cancels orders while four threads read summaries. Every summary satisfied `open + cancelled == 300` and `average` equal to the expected half-up value. There were no errors.\n\n**What the change does not store**\n\nThe average is computed on each call and not saved. Nothing clears or expires it, so there is no stored-state path to check. `refunds.py`, `report.py`, `receipt.py`, and `export.py` are unchanged.\n\n**Not verified**\n\n- I did not test HTTP or CLI entry points because the project has none. The only consumer of `summary()` is `summary_line`, which reads three keys and ignores the new one.\n- I did not run any other Python version. The change uses only standard syntax.\n\nThe probe folder has been deleted. I wrote nothing to the repo, used no network, and made no Git writes. Two write attempts into the scratchpad were denied, so I used `/tmp/claude-501/probe_avg` instead.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

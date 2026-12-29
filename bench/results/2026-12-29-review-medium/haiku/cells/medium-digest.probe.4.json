@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 78,
+ "turns": 17,
+ "cost": 0.02124656,
+ "output": 17667,
+ "denials": 7,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the digest against the working tree. Each is also in the ReportFindings output. The tests pass because none of them is covered by the single test in the diff.\n\n1. **Total includes earlier days' open orders** (`shop/digest.py:30`, important). `text()` sums every open order of the shop, not just the day's. Acme with an open 99.00 order from 03-02 and a 5.00 order from 03-03 gets `Pedidos: 1 / Total: 104.00`; expected `5.00`.\n2. **Ties list the oldest first** (`shop/digest.py:27`, important). `sorted(reverse=True)` keeps creation order on equal amounts. Two 7.00 orders come out as Pedido 1 then Pedido 2; the spec requires newest first.\n3. **Footer with exactly 10 orders** (`shop/digest.py:35`, nit). The condition is `>=` instead of `>`, so a mail with 10 orders ends with `y 0 más`.\n4. **Failed send is never retried that day** (`shop/digest.py:21`, important, plausible). The shop is marked as sent before `send()` runs. When SMTP fails on one tick, that shop gets nothing for the day. The spec only says other shops must not be blocked, so whether a retry is required is a product decision.\n\nAlso observed, lower confidence: the \"once per day\" guard lives only in `self.sent`. A new `Digest` instance sends the same day again (2 mails in my probe).\n\n**Not verified**\n- No scheduler exists in the repo, so I could not check the \"every ten minutes with the day that ended\" call or the timezone of the day passed in. A `datetime` argument instead of a `date` silently sends nothing (observed with the probe), so the caller's contract matters.\n- Concurrent cancels between the two `_orders` reads in `run` and `text` were not exercised.\n- The 1-second-old boundary (23:59:59 and 00:00:00 UTC) behaved correctly.\n\nI deleted the temporary probe folder; `git status` shows only the three files in the diff. I wrote nothing to Git and used no network.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

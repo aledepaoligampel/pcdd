@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 27,
+ "turns": 6,
+ "cost": 0.12284450000000002,
+ "output": 3990,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced these by running `closing` and `closing_text` with a controlled clock. All times are Argentina time (UTC-3).\n\n**1. With no day given, \"today\" is wrong from 21:00 to midnight** (`shop/closing.py:15`)\n- **Steps:** create a 10.00 order on 2026-03-03 at 22:00, then call `closing_text(store, viewer)` at that same time.\n- **Expected:** \"Cierre del 2026-03-03\", 1 order, Vendido 10.00.\n- **Observed:** \"Cierre del 2026-03-04\", 0 orders, everything 0.00.\n- **Cause:** the date is taken in UTC, not in `ZONE`.\n\n**2. A negative net is printed with the wrong amount** (`shop/money.py:16`, reached from `shop/closing.py:28`)\n- **Steps:** create an order on 03-02, cancel it on 03-03, and ask for the 03-03 closing.\n- **Expected and observed:**\n\n| Returned that day | Expected net | Printed net |\n|---|---|---|\n| 5.50 | -5.50 | **-6.50** |\n| 0.05 | -0.05 | **-1.95** |\n| 19.99 | -19.99 | **-20.01** |\n| 5.00 | -5.00 | -5.00 (correct) |\n\n- **Cause:** `format_cents` uses `//` and `%`, which give wrong results for negative numbers. The closing is what passes it negative values, and a negative net is normal when older orders are cancelled.\n\n**3. An order created at exactly 00:00 is counted on two days** (`shop/closing.py:18`)\n- **Steps:** create a 10.00 order on 2026-03-04 at 00:00:00, then ask for the closings of 03-03 and 03-04.\n- **Expected:** it counts only on 03-04.\n- **Observed:** both days show 1 order and Vendido 10.00.\n- **Cause:** `created` uses `<= end`, while `returned` correctly uses `< end`.\n\n**4. Minor: a half cent in the average is rounded down** (`shop/closing.py:22`)\n- **Steps:** create orders of 10.00 and 10.05 on the same day.\n- **Expected:** an average of 10.03, rounding halves up as the project does for totals (`money.half_up`).\n- **Observed:** 10.02, because `round()` rounds halves to the even number.\n- **Caveat:** rule 4 in `docs/reglas.md` states halves-up for order totals only, and neither it nor S1 mentions the average.\n\nThe existing test misses all four: it runs at noon, has a positive net and has an average with no half cent.\n\n**Not verified:** how the panel shows the result, since the project contains no panel code that calls these functions.\n\nI deleted the temporary probe file, and `git status` shows the same four changes as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

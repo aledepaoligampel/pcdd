@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 81,
+ "turns": 16,
+ "cost": 0.022165670000000002,
+ "output": 19405,
+ "denials": 7,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defect that I could reproduce. The change does what spec S1 and rule 9 say, for every case I tried.\n\n**What I ran**\n\n- Test gate: `python3 -m unittest discover -s tests` gives 11 tests, all OK, on Python 3.9.6.\n- Invalid `status` values, owner: `''`, `'OPEN'`, `'open '`, `'all'`, `0`, `False`, `['open']`, `b'open'`, `'cancelled\\n'` all return 400 `invalid status`. None of them leaks into the CSV.\n- Auth order: viewer with a bad status gets 403, unknown token with a bad status gets 401, unknown token with no status gets 401, viewer with no status gets 403. The status check runs after authentication and never weakens it.\n- Filters on a mixed shop (ids 1 open, 2 cancelled, 3 open): no status gives all three rows, `'open'` gives 1 and 3, `'cancelled'` gives 2, and explicit `None` matches the default. An empty shop gives a header-only CSV for each filter.\n- Concurrency: one thread cancels 200 orders in random order while the main thread runs filtered and unfiltered exports in a loop. Zero rows in the `open` export were labelled anything but `open`, and zero rows in the full export had a status other than `open` or `cancelled`. After the run, the `open` and `cancelled` exports agree with `summary()`.\n- Scale: 16 threads created 20,000 orders, with about a third cancelled. The `cancelled` export gave 6,672 rows and the `open` export gave 13,328, which sum to 20,000 and match `summary()`. Each export took about 5 ms.\n\n**Stored state**\n\nThe change stores nothing new. It only reads `order['status']` once per row. Nothing else clears, replaces or expires status data, so there is nothing further to check there.\n\n**Not verified**\n\n- I did not test over HTTP or through a panel, because the project has no such layer. The only consumers in the repo are the function call and `docs/reglas.md`.\n- Case-sensitive `'OPEN'` returning 400 is the literal reading of the spec. Whether the accountant would want case-insensitive matching is a product decision, and I did not treat it as a defect.\n- The probes ran in `$TMPDIR` and used a `python3 -I` stdin heredoc, so no probe file was written into the repo. The gate run created `__pycache__` folders, which `.gitignore` covers. `git status` still shows only the three modified files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

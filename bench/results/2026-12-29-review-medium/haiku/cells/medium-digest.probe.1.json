@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 43,
+ "turns": 12,
+ "cost": 0.013198160000000002,
+ "output": 10067,
+ "denials": 6,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced three defects in `shop/digest.py` by running the code against the real `Store`. The existing test does not cover any of them, which is why it passes.\n\n**1. The total counts open orders from every day, not just the day's orders.**\n- `text()` sums `self.store._orders(shop)` without the date filter that `run()` applies.\n- Steps: create one open order of 99.99 on 2026-03-02 and one open order of 5.00 on 2026-03-03. Call `Digest(...).run(date(2026, 3, 3))`.\n- Expected: `Pedidos: 1`, `Total: 5.00`.\n- Observed: `Pedidos: 1`, `Total: 104.99`. The mail to the shop misstates the day's revenue.\n- Spec S2: \"su total\" refers to the day's orders.\n\n**2. Ties on amount show the oldest order first, not the newest.**\n- `sorted(..., reverse=True)` is stable, so equal totals keep creation order.\n- Steps: create three open orders of 5.00 at consecutive timestamps (ids 1, 2, 3). Run the digest.\n- Expected: `- Pedido 3`, `- Pedido 2`, `- Pedido 1`.\n- Observed: `- Pedido 1: 5.00`, `- Pedido 2: 5.00`, `- Pedido 3: 5.00`.\n- Spec S2: \"a igual importe, primero el más nuevo\".\n\n**3. With exactly 10 orders, the mail ends with \"y 0 más\".**\n- The condition is `len(orders) >= TOP`, so it should be `>`.\n- Steps: create 10 open orders on one day. Run the digest.\n- Expected: no trailing line, since nothing is left out.\n- Observed: the last line is `y 0 más`.\n- Spec S2: \"Si hay otros, termina con «y N más»\".\n\n**Checked and passing:** the send failure does not stop the other shops (the exception is logged and the loop continues). Only one send attempt is made per shop per day.\n\n**Not a defect against the spec, but worth knowing:** `self.sent` is added to before `send` is called. A failed send is never retried that day. The spec does not ask for a retry, so I did not count this as a finding.\n\n**Not verified:**\n- Process restart: `self.sent` lives in memory, so a restart on the same day would send again. I did not test the scheduler, because the scheduler code is not in the diff.\n- Late orders: I did not test orders created after the digest for that day has already been sent.\n\n**Cleanup:** the probe files were written to a scratch folder outside the repo and removed. `git status` shows the same three entries as before (`M docs/reglas.md`, `A shop/digest.py`, `M tests/test_shop.py`). I did not run the unit test suite.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": false,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

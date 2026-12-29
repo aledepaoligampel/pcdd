@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 30,
+ "turns": 5,
+ "cost": 0.2440488,
+ "output": 3392,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects, most serious first. All the probes ran in memory with a fixed clock, so there was nothing to clean up.\n\n### 1. With no day given, \"today\" is the UTC day, not Argentina's\n`shop/closing.py:14`\n- **Steps:** create a 10.00 order on 2026-03-03 at 22:00 in Argentina, then call `closing(store, token)` at that moment.\n- **Expected:** `day` 2026-03-03, 1 order, sold 1000.\n- **Observed:** `day` 2026-03-04, with 0 orders and every amount at 0.\n- **Effect:** from 21:00 to midnight every day, just when the shop is closing, the panel shows an empty close for tomorrow. The existing test only checks noon.\n\n### 2. A negative net is displayed as the wrong amount\n`closing_text` in `shop/closing.py:28`, using `format_cents` in `shop/money.py:16`\n- **Steps:** create an order on March 3, cancel it on March 4 with no new sales, then call `closing_text` for March 4.\n- **Expected and observed:**\n\n| Real net (cents) | Expected | Observed |\n|---|---|---|\n| -1050 | `Neto: -10.50` | `Neto: -11.50` |\n| -50 | `Neto: -0.50` | `Neto: -1.50` |\n| -5 | `Neto: -0.05` | `Neto: -1.95` |\n\n- **Effect:** the text is wrong whenever the net is negative and not a whole number of pesos. `closing()` itself returns the right number. `format_cents` already existed, but this change is the first to pass it negative values.\n\n### 3. An order created exactly at midnight counts as sold on two days\n`shop/closing.py:17` uses `<= end`, while cancellations correctly use `< end`.\n- **Steps:** create a 10.00 order at 2026-03-04 00:00:00 in Argentina, cancel it at that same instant, and request the close for March 3 and March 4.\n- **Expected:** March 3 has 0 orders and sold 0. The order appears only on March 4.\n- **Observed:** both days show 1 order and sold 1000. The return appears only on March 4, so March 3 keeps a false net of 1000.\n- **Effect:** the daily closes add up to more than was sold. It needs a timestamp of exactly midnight, so it is rare with `time.time()` and likelier with a clock in whole seconds.\n\n### 4. The average rounds halves to even, not up\n`shop/closing.py:22` uses `round()`.\n- **Steps:** create orders of 1.00 and 1.01 on the same day and request the close.\n- **Expected:** 100.5 becomes 101 (`promedio 1.01`), following the project's halves-up rounding (`half_up`, and rule 4 for totals).\n- **Observed:** 100 (`promedio 1.00`).\n- **Effect:** the average is off by one cent. Rule 4 only mentions order totals, so this relies on the same rounding applying to the average.\n\n### Checked, no defect\n- **Stored data:** nothing in the project clears, replaces or expires `cancelled_at`. Cancelling twice is rejected before it could be overwritten.\n\n### Not verified\n- **The real panel:** its code is not in this repository, so I only checked the dictionary and the text.\n- **Orders from before this change:** `Store` only keeps orders in memory, so none survive a restart here. If another system saves and restores them, orders without `cancelled_at` would make `closing` fail with `KeyError`. I inferred this from the code and did not run it.\n- **Match with the money actually refunded:** `refunds_total`, which this change does not touch, adds up all cancelled orders ever, not just that day's. With one cancellation on each of two days, the second day's close showed 500 returned and `refunds_total` gave 1500. I can't tell from here how it is used in production.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

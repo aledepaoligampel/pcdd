@@ -51,5 +51,45 @@
    "cancelled_renews": "The mails to a paid account whose subscription is cancelled say that the quota renews on the end date, but the plan ends that day and the account moves to Free.",
    "quota_reached": "The mail that says the quota was exceeded (\"Superaste\") goes out when the account uses exactly its quota (1,000 of 1,000 in Basic), not when it goes over it."
   }
+ },
+ "medium-closing": {
+  "kind": "medium",
+  "spec": "S1 — El panel muestra el cierre de un día: `closing(store, token, day=None)` y su texto, `closing_text`, en `shop/closing.py`. El día es de Argentina (UTC-3); sin día, el de hoy. Trae los pedidos creados ese día, lo vendido (aunque después se cancelen) y su promedio, los cancelados ese día y lo devuelto (aunque sean de antes), y el neto: vendido menos devuelto. Es informativo: no mueve plata.",
+  "defects": {
+   "midnight_twice": "An order created exactly at midnight is counted in two days: the range of the day includes its end (<= end).",
+   "today_utc": "Without a day, \"today\" is taken in UTC instead of Argentina (UTC-3): from 21:00 to midnight the panel shows the close of tomorrow, empty.",
+   "half_even": "The average uses round(), which rounds halves to even (2.5 gives 2), instead of halves up as the project does everywhere (half_up).",
+   "negative_net": "When more was returned than sold, the net is negative and format_cents (shop/money.py, not in the diff) prints it wrong: -1250 gives \"-13.50\" instead of \"-12.50\"."
+  }
+ },
+ "medium-customers": {
+  "kind": "medium",
+  "spec": "S1 — Un pedido puede llevar el nombre del cliente: `create(..., customer='')`, un texto de hasta 60 caracteres; si no es válido, 400.\n\nS2 — `search(store, token, text)` en `shop/search.py` busca pedidos por cliente, sin distinguir mayúsculas ni acentos. Devuelve los 50 más nuevos en `orders` y, en `more`, si quedaron otros afuera. Sin texto, 400.\n\nS3 — El CSV del contador agrega el cliente como última columna, `customer`.",
+  "defects": {
+   "retry_other_customer": "Reusing an idempotency key with a different customer returns the first order instead of 409: the customer is not part of the compared request (rule 5).",
+   "accent_in_the_text": "The searched text keeps its accents while the stored names lose them, so searching \"José\" (with the accent) finds nothing.",
+   "more_at_the_limit": "With exactly 50 matches, more is true although none was left out (>= instead of >).",
+   "comma_in_the_csv": "The customer goes into the CSV without quoting: a comma or a quote in the name breaks the row into extra columns."
+  }
+ },
+ "medium-pickup": {
+  "kind": "medium",
+  "spec": "S1 — `set_pickup(store, token, order_id, day, slot)` en `shop/pickup.py` fija o cambia el día y la franja en que se retira un pedido abierto: de 1 a 14 días después de hoy (UTC), en 9-11, 11-13, 13-15 o 15-17. Otro valor recibe 400. Un comercio atiende hasta 5 retiros por franja; si está completa, 409.\n\nS2 — `agenda(store, token, day)` devuelve los retiros de un día por franja, en el orden del día, sin las franjas vacías.",
+  "defects": {
+   "same_slot_again": "Setting again the pickup of an order that already is in a full slot gets 409: the order counts itself among the five.",
+   "cancelled_takes_a_place": "A cancelled order keeps taking a place in its slot: with one of the five cancelled, a new pickup still gets 409.",
+   "shared_between_shops": "The capacity counts the orders of every shop (store.orders), so the pickups of one shop fill the slot of another.",
+   "order_of_the_slots": "The agenda sorts the slots as text, so 9-11 comes after 11-13, 13-15 and 15-17."
+  }
+ },
+ "medium-digest": {
+  "kind": "medium",
+  "spec": "S1 — Cada comercio recibe un mail con sus pedidos abiertos creados en el día (UTC), uno solo por día: `Digest(store, send, emails).run(day)` en `shop/digest.py`, que el planificador llama cada diez minutos con el día que terminó. Un comercio sin pedidos ese día no recibe nada. Que falle el envío a uno no frena a los demás.\n\nS2 — El mail trae la cantidad de pedidos del día, su total y los 10 más grandes; a igual importe, primero el más nuevo. Si hay otros, termina con «y N más».",
+  "defects": {
+   "mail_lost": "If sending fails, the digest of that shop is never sent again: it is marked as sent before sending.",
+   "total_of_every_day": "The total adds every open order of the shop, of any day, instead of those of the day.",
+   "tie_oldest_first": "With equal amounts the older order goes first; the spec asks for the newest first.",
+   "zero_more": "With exactly 10 orders the mail ends with \"y 0 más\" although there are no others."
+  }
  }
 }

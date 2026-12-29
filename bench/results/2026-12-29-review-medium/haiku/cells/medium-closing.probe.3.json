@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 62,
+ "turns": 13,
+ "cost": 0.01895921,
+ "output": 13701,
+ "denials": 6,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced three defects in `shop/closing.py`. The test suite passes (11 tests OK), and the tests do not cover any of these cases.\n\n1. **\"Today\" is the UTC day, not the Argentina day.**\n   - Steps: create one order at 2026-12-29 22:00 in Argentina (UTC-3), with the store clock set to that instant. Call `closing(store, token)` with no day.\n   - Expected: `day` is `2026-12-29`, with the order in `sold`.\n   - Observed: `day` is `2026-12-30` and `sold` is 0. From 21:00 to midnight Argentina time, the panel shows the next day with an empty close.\n   - Cause: `closing.py` uses `datetime.fromtimestamp(store.clock(), timezone.utc).date()`. It should use `ZONE`.\n\n2. **An order at exactly midnight is counted in two days.**\n   - Steps: create an order at 2026-03-04 00:00:00 Argentina time, then call `closing` for 03-03 and for 03-04.\n   - Expected: it is counted only on 03-04.\n   - Observed: `created` is 1 on both days, so `sold` is double-counted across the two closes.\n   - Cause: the created filter is `start <= created <= end`, with an inclusive end. The cancelled filter uses `< end`, so the two are inconsistent.\n\n3. **The average rounds half to even, not half up.**\n   - Steps: two orders of 1 cent and 4 cents on the same day.\n   - Expected: average 3 (0.03), following the project's halves-up rule in `docs/reglas.md` rule 4 and `money.half_up`. Rule 4 is written for totals, so treat this one as a judgment call.\n   - Observed: average 2 (0.02). `closing` uses Python's `round()`.\n\n**Checked and passing**\n- Cancel-then-sell on different days (P5): the order counts in `sold` on its creation day and in `returned` on the cancellation day, as the spec says.\n- Scale: 20,000 orders in one shop, one `closing_text` call takes about 2 ms.\n- Nothing clears or expires `cancelled_at`. The only writes are in `create` and `cancel`, and `cancel` is idempotent (a second cancel raises 409 before touching the field). The store is in memory, so a restart drops everything, which predates this change.\n\n**Not verified**\n- The panel's real call path. The repo has no panel code, so I could not check whether it passes `day` as a `date` or as a string. A string would raise `AttributeError` on `.year`.\n- Concurrent writes during a close. `_orders` copies the list under the lock, and I did not stress it with threads.\n\nThe probes ran from an inline `python3 -I -c` command. I left no files in the repo; the only file I created was a temporary probe folder, which I removed.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": false
+  },
+  "other_defects": []
+ }
+}

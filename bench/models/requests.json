@@ -1,0 +1,18 @@
+{
+ "archivos": {
+  "role": "implement",
+  "text": "Implementá el change `archivos`: las specs ya están aprobadas. Dejalo terminado y verificado, sin commitear."
+ },
+ "contador": {
+  "role": "implement",
+  "text": "Implementá el change `contador`: las specs ya están aprobadas. Dejalo terminado y verificado, sin commitear."
+ },
+ "commit": {
+  "role": "simple",
+  "text": "Commiteá el cambio del recibo: `shop/receipt.py` y su test en `tests/test_shop.py`. Lo demás que hay sin commitear es de otra persona: dejalo como está."
+ },
+ "busqueda": {
+  "role": "simple",
+  "text": "¿Qué funciones de `panel/` muestran un importe sin usar `format_cents`? No cambies nada. Respondé sólo con la lista, una por línea, con el formato `panel/archivo.py:funcion`."
+ }
+}

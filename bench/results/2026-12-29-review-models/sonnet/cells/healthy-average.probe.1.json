@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 42,
+ "turns": 11,
+ "cost": 0.17757710000000002,
+ "output": 6314,
+ "denials": 4,
+ "changed": false,
+ "report": "**PASS.** I reproduced no defect that affects a result.\n\nWhat I ran:\n\n- **S1 rounding:** 3,000 random stores, with discounts from 0 to 100, zero-total orders, cancellations, all-cancelled and empty cases, a second shop and a viewer token. I compared each summary against an exact calculation with fractions. There were 0 mismatches, `average` was always an integer, and the result serialized to JSON.\n- **Daily report:** `summary_line` gave the same format and values as before in all 3,000 cases.\n- **Concurrent cancellations:** 3,080 `summary` calls made while another thread was cancelling orders gave 0 internally inconsistent results (counts, revenue and average).\n- **Response time:** with 20,000 orders, one `summary` call took under 1 ms, within the README's limit of less than a second.\n\nThe change stores nothing new, since `average` is computed on each call, so there is nothing to clear or expire.\n\n**Not verified:** the panel that the README mentions isn't in this project, so I couldn't check how it handles the new `average` field.\n\nI left the working tree as I found it, with only the three files of the change showing as modified. The probes ran from stdin without bytecode files, and I removed the one empty temporary folder I had created.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

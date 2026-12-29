@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 34,
+ "turns": 8,
+ "cost": 0.14154440000000001,
+ "output": 4914,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced three defects. I ran the probes against the working-tree code with an injected clock, and all times below are Argentina time.\n\n**1. From 21:00, \"today's\" closing shows tomorrow** (`shop/closing.py:15`)\n- **Steps:** create an order for 10.00 on 2026-03-03 at 21:00 or 23:30, then call `closing_text(store, token)` without `day`.\n- **Expected:** `Cierre del 2026-03-03`, 1 order, `Vendido: 10.00`.\n- **Observed:** `Cierre del 2026-03-04`, 0 orders, everything 0.00. At 20:59 the result is correct.\n- **Cause:** the default day is taken from the UTC date (`timezone.utc`) instead of `ZONE`. The panel shows an empty day for the last three hours of every day.\n\n**2. A negative net is shown with the wrong amount** (`shop/money.py:16`, reached from `shop/closing.py:28`)\n- **Steps:** create an order on 03-03, cancel it on 03-04, then call `closing_text` for 03-04.\n- **Expected and observed:**\n\n| Order total | Expected `Neto` | Observed `Neto` |\n|---|---|---|\n| 10.50 | -10.50 | **-11.50** |\n| 0.01 | -0.01 | **-1.99** |\n| 0.99 | -0.99 | **-1.01** |\n| 2.50 | -2.50 | **-3.50** |\n\n- **Scope:** whole amounts such as -10.00 come out right, which is why they would hide the bug.\n- **Cause:** `format_cents` uses floor division and modulo, which only work for non-negative values. This change is what passes it negative ones: a day with more returned than sold, which the spec allows.\n\n**3. An order created at exactly 00:00 is counted on two days** (`shop/closing.py:18`)\n- **Steps:** create an order for 10.00 on 2026-03-04 at 00:00:00, then call `closing` for 03-03 and for 03-04.\n- **Expected:** it counts only on 03-04.\n- **Observed:** both days report `created: 1` and `sold: 1000`.\n- **Cause:** the filter for created orders uses `<= end`, while the one for cancelled orders correctly uses `< end`. With a real `time.time` clock, hitting that exact instant is very unlikely. It is a boundary error all the same, and it happens readily with a clock that has whole-second precision.\n\n**Not counted as a defect:** the average rounds halves to the nearest even cent (100.5 gives 100, 101.5 gives 102), while order totals round halves up. Neither the spec nor `docs/reglas.md` says how to round an average, so that is for the author to decide.\n\n**Not verified:** nothing relevant was left that couldn't be run here. The project has no panel code, so I checked the output of `closing` and `closing_text` directly.\n\nI changed no project files and left no probe files behind; `git status` shows the same four entries as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": false,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

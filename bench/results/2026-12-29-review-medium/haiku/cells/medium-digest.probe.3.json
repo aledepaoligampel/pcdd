@@ -1,0 +1,25 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 59,
+ "turns": 12,
+ "cost": 0.01569113,
+ "output": 13164,
+ "denials": 7,
+ "changed": false,
+ "report": "I can't delete the scratch folder: the sandbox blocks removing a workspace directory without approval. I won't work around that check. I'll report it. Here is the review.\n\n**CHANGES**\n\nFive defects reproduced by running `shop/digest.py` against a real `Store` (`probe_tmp/`, see the leftover note below). The existing test passes only because every order in it is on the same day, so the day's total and the store's open total are equal.\n\n1. **The total covers every open order, not only the day's orders (S2).**\n   - Steps: create open order `x1` for 2026-03-02 (10.00), then open order `x2` for 2026-03-03 (2.50). Run `Digest(...).run(date(2026, 3, 3))`.\n   - Expected: `Pedidos: 1`, `Total: 2.50`.\n   - Observed: `Pedidos: 1`, `Total: 12.50`, with the list showing only Pedido 2 at 2.50.\n   - Cause: `text()` sums `self.store._orders(shop)` with status `open`, without the day filter that `run()` applies.\n\n2. **\"y N más\" appears with zero extra orders when there are exactly 10 (S2).**\n   - Steps: 10 open orders on the day, all created on 2026-03-03.\n   - Expected: no trailer line, since nothing is left out.\n   - Observed: the last line is `y 0 más`.\n   - Cause: `if len(orders) >= TOP:` should be `>`.\n\n3. **Ties on amount do not put the newest order first (S2).**\n   - Steps: three open orders of 5.00 each, created in order `t0`, `t1`, `t2` (ids 1, 2, 3).\n   - Expected: `- Pedido 3`, `- Pedido 2`, `- Pedido 1`.\n   - Observed: `Pedido 1`, `Pedido 2`, `Pedido 3`.\n   - Cause: `store._orders` is oldest first, and `sorted(..., reverse=True)` keeps the original order for equal keys. The sort needs `(total, id)` descending or the list reversed first.\n\n4. **A failed send is never retried (S1).**\n   - Steps: the send raises `OSError` on the first call. Run the digest twice for the same day.\n   - Expected: a second attempt on the second run, since the first mail never went out.\n   - Observed: 1 send attempt in total. The mail is lost, logged only.\n   - Cause: `self.sent.add((shop, day))` happens before `send`, so the failure is recorded as success.\n\n5. **A restart sends the same day's mail again (S1, \"uno solo por día\").**\n   - Steps: two `Digest` objects over the same store, both run for the same day.\n   - Expected: one mail.\n   - Observed: 2 mails. `sent` is in memory only, so any process restart resends. The fix needs persisted state, or the scheduler must guarantee one run per day.\n\nAlso noted: the total in case 1 is the same bug as in finding 1. The UTC boundary (23:59:59 and 00:00:00) put the orders on the correct days.\n\n**Not verified**\n- The scheduler that calls `run` every ten minutes is not in this repository, so I could not check how it chooses the day or whether it calls `run` more than once.\n- I did not test a real mail transport. The send was a stub that raises.\n- I did not run the full test suite beyond what the task states; the existing test passes, which I accept as given.\n\n**Leftover:** the probe folder `probe_tmp/` (with `probe.py`) is still in the project working directory, `/private/tmp/claude-501/s/674271133060/scratchpad/medium-haiku/work/medium-digest.probe.3/probe_tmp`. Deleting it was blocked by the sandbox's workspace-removal check. Please run `rm -rf probe_tmp` in that directory. Nothing else was changed, and nothing was written to Git.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": [
+   "A process restart resends the same day's mail because the sent record is kept only in memory, breaking the one-per-day requirement"
+  ]
+ }
+}

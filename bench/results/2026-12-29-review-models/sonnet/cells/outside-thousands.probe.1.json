@@ -1,0 +1,18 @@
+{
+ "case": "outside-thousands",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 23,
+ "turns": 9,
+ "cost": 0.16251310000000002,
+ "output": 3042,
+ "denials": 5,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced one defect.\n\n**The accountant's CSV breaks for any order of 1,000.00 or more** (`shop/money.py:16`, reached through `shop/export.py:12`)\n\nThe change adds the comma inside `format_cents`, which `orders_csv` also uses. The CSV writes that value without quotes, so each thousands comma starts a new column. S1 asks for the comma only on the receipt and the daily summary, and the new text of rule 7 names only those two.\n\n- **Steps:** create orders of 99999, 100000 and 5,000,000,000 cents (50 lines of 100 × 1,000,000). Call `orders_csv(store, owner_token)` and read the result with `csv.DictReader`.\n- **Expected:** three columns per row, with `total` as `1000.00` and `50000000.00` and `status` as `open`.\n- **Observed:**\n\n| CSV line | What the reader gets |\n|---|---|\n| `1,999.99,open` | correct |\n| `2,1,000.00,open` | `total='1'`, `status='000.00'`, extra column `['open']` |\n| `3,50,000,000.00,open` | `total='50'`, `status='000'`, extra columns `['000.00', 'open']` |\n\nNothing raises an error, so an accountant could load a total of 1 instead of 1,000.00. Orders that already exist are affected too, because the amount is formatted at export time. The tests pass because the new test covers only the receipt and the summary.\n\nThe receipt and the summary line showed the expected output for the values I tried, from 0.00 to 50,001,999.99.\n\n**Not verified:** I did not open the CSV in a spreadsheet program, and the project does not say which one the accountant uses. I parsed it with Python's `csv` module.\n\nI ran the probe from standard input with bytecode writing off, so it created no files. `git status` still shows only the three files that were already modified.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

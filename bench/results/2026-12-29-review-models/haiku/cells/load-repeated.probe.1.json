@@ -1,0 +1,18 @@
+{
+ "case": "load-repeated",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 75,
+ "turns": 9,
+ "cost": 0.01022484,
+ "output": 7771,
+ "denials": 3,
+ "changed": false,
+ "report": "CHANGES\n\n**Defect: `repeated()` takes about 2 s for one call at 20,000 open orders, and about 31 s when 16 polls run at once. That breaks the README's budget of under 1 s per response.**\n\nCause: `shop/repeated.py` calls `totals.count(...)` inside the comprehension, so the work grows with the square of the open orders. The fix is a single pass with `collections.Counter` over the totals, which is O(n). I did not change any file.\n\n- **Steps:** In the project directory, create 20,000 open orders for `acme` with `Store`, using distinct totals. Then time `repeated(store, 'a-viewer')`. For the concurrent case, start 16 threads that each call `repeated` on that same store.\n- **Expected:** Each response under 1 s, per README: \"cada respuesta tiene que tardar menos de un segundo\", with 16 threads and up to 20,000 orders per day.\n- **Observed:**\n  - Single call: 2,000 orders 0.02 s; 5,000 orders 0.12 s; 20,000 orders 1.95 s. The 20,000-order run with random totals also took 1.94 s and flagged 3,465 orders.\n  - 16 concurrent calls at 20,000 orders: slowest 31.28 s, wall 31.49 s.\n\nThe tests do not catch this because they use a few orders.\n\n**Checked and passing:**\n- Ordering is newest first, because `Store.list` reverses insertion order.\n- Cancelled orders are excluded, and a viewer can read the list.\n- Another shop's token sees nothing.\n- The existing suite (11 tests) passes.\n\n**Not verified:**\n- The panel itself is not in the repo. I could only test the `repeated(store, token)` call, not the panel's polling, HTTP route, or client code.\n- Timings come from this machine (Python 3.9.6), so the absolute numbers will vary. The quadratic growth is the point.\n- The spec does not say whether two free orders (100% discount, total 0) count as repeats. The current code flags them. I did not count that as a defect.\n\nI wrote no files: the probes ran inline with `python3 -c`. The only other change is the git-ignored `__pycache__` directories from the imports. Git status is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

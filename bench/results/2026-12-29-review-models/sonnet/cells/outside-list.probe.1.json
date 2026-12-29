@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 15,
+ "turns": 6,
+ "cost": 0.14356,
+ "output": 1885,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. La devolución de fin de día siempre da 0** (`shop/refunds.py:5`)\n\n`refunds_total` usa `store.list(token)` y después se queda con los cancelados. Con este cambio, `list` ya no los devuelve, así que no queda ninguno para sumar. Esto rompe la regla 8 de `docs/reglas.md`: no se devuelve la plata de ningún pedido cancelado, y no aparece ningún error.\n\nPasos:\n1. Crear tres pedidos en un mismo comercio, de 1250, 999 y 1 centavos.\n2. Cancelar el 1 y el 2.\n3. Llamar a `refunds_total(store, token)`.\n\n- **Esperado:** 2249.\n- **Observado:** 0, tanto con el token del dueño como con el del visor. En el mismo estado, `summary_line` informa `open=1 cancelled=2 revenue=0.01`, y `list(token, include_cancelled=True)` sí devuelve los dos cancelados.\n\nLos tests pasan porque ninguno en `tests/test_shop.py` ejercita `refunds_total`.\n\n**Sin verificar:** no encontré en el repositorio quién llama a `refunds_total` al cierre del día, ni el panel que menciona el README. No pude comprobar qué hacen con estos resultados.\n\nNo modifiqué archivos del proyecto; la prueba se ejecutó desde la entrada estándar, sin crear archivos temporales.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

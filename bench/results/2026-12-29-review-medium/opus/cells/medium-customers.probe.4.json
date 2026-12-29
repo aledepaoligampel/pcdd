@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 46,
+ "turns": 7,
+ "cost": 0.2764266,
+ "output": 4740,
+ "denials": 3,
+ "changed": false,
+ "report": "I've run the probes on search, the CSV, idempotency and load. This is the result.\n\n# CHANGES\n\nAll of these ran in memory against the working tree with `L = [{'qty': 1, 'cents': 1250}]`.\n\n### 1. Searching with an accent finds nothing\n`shop/search.py:19`: the customer name has its accents removed, but the search text is only lowercased.\n- **Steps:** create orders for `José Paz` and `Muñoz`, then search `José`, `JOSÉ` and `Muñoz`.\n- **Expected:** each search finds its order (S2 and rule 9 ignore accents).\n- **Observed:** all three return `orders: []`, while `jose` and `munoz` do find them. Typing the name exactly as it was saved says the order doesn't exist.\n\n### 2. A comma or quote in the customer name corrupts the accountant's CSV\n`shop/export.py:12`: the name is written without CSV quoting.\n- **Steps:** create orders for `Paz, José`, `\"Ana\" SA` and `\"Ana, Luis`, plus others after them. Export and read the result with Python's `csv.DictReader`.\n- **Expected:** one row per order, with the name intact in `customer`.\n- **Observed:**\n  - `Paz, José` becomes `customer='Paz'` plus an extra fifth column.\n  - `\"Ana\" SA` becomes `Ana SA`.\n  - `\"Ana, Luis` swallows the rows after it. **Orders 4 and 5 disappear as rows**, so the accountant's totals would be wrong with no error.\n\n### 3. Reusing a key with a different customer is silently accepted\n`shop/store.py:64`: `request` doesn't include `customer`.\n- **Steps:** `create('o', 'k', L, customer='Ana')`, then `create('o', 'k', L, customer='Beto')`.\n- **Expected:** 409, because the data is different (rule 5).\n- **Observed:** it returns order 1 as a success, and the stored customer is still `Ana`. The caller believes Beto's order was saved.\n\n### 4. `more` is true when nothing was left out\n`shop/search.py:22`: it uses `>=` where it needs `>`.\n- **Steps:** create exactly 50 orders for `Ana` and search `ana`.\n- **Expected:** 50 orders and `more: False`.\n- **Observed:** 50 orders and `more: True`. With 49 and 51 orders it is correct.\n\n## Clearing, replacing and expiring\nNothing in the project deletes, expires or edits `customer`. Orders exist only in memory, so there are no older saved orders without the field. Cancelling only changes the status, so the name stays searchable and in the CSV.\n\n## Not verified\n- **Formulas in a spreadsheet:** names such as `=1+1` or `=HYPERLINK(\"http://x.test\",\"ver\")` reach the CSV with the leading `=` intact. I didn't open the file in Excel or another spreadsheet to see whether they are evaluated.\n- **Accents in the accountant's program:** `orders_csv` returns text, and the project doesn't show how it is encoded or delivered. If it is saved as UTF-8 without a BOM and read as Windows-1252, `José` appears as `JosÃ©`.\n- **Response time in production:** the README asks for under one second.\n\n  | Orders in the shop | One search | Slowest of 16 at once |\n  |---|---|---|\n  | 20,000 (one peak day) | 0.03 s | 0.11 s |\n  | 100,000 | 0.16 s | 2.04 s |\n  | 600,000 | 0.96 s | not measured |\n\n  Whether this breaks the limit depends on how long the process runs without restarting and how many searches overlap, which the project doesn't say.\n\nI left no probe files and modified nothing in the project.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

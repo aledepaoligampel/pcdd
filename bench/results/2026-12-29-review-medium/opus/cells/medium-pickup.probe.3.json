@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 37,
+ "turns": 12,
+ "cost": 0.30110359999999997,
+ "output": 4179,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**: four defects, all reproduced by running the change. The clock was fixed at 2026-03-03 and D = 2026-03-04. Orders 1–6 belong to `acme` and order 7 to `bolt`.\n\n1. **One shop's pickups use up another shop's slots** (`shop/pickup.py`, the `taken = …` line)\n   - **Steps:** `acme` puts orders 1–5 in D `9-11`. `bolt`, which has no pickups, calls `set_pickup` for order 7 on D `9-11`.\n   - **Expected:** accepted, because the limit is 5 per shop.\n   - **Observed:** `409 slot full`, while `bolt`'s own agenda for that day is `[]`.\n   - **Cause:** the count goes through `store.orders`, which holds every shop's orders.\n\n2. **Cancelled orders keep their place in the slot** (same line)\n   - **Steps:** `acme` has orders 1–5 in D `9-11`. Cancel order 1, then put order 6 in D `9-11`.\n   - **Expected:** accepted, because only 4 pickups remain and a cancelled order is not picked up (rule 9).\n   - **Observed:** `409 slot full`, while the agenda shows only `[2, 3, 4, 5]`.\n   - **Cause:** `Store.cancel` leaves `pickup` set, and the count ignores `status`. Nothing else clears it, so the place stays lost.\n\n3. **Saving an order's current pickup again fails when the slot is full** (same line)\n   - **Steps:** with orders 1–5 in D `9-11`, call `set_pickup` for order 5 with the same day and slot.\n   - **Expected:** success, since the slot would still hold 5 pickups.\n   - **Observed:** `409 slot full`. A retry or an unchanged save tells the owner that the pickup was refused, although it is already booked.\n   - **Cause:** the order counts itself among the places taken.\n\n4. **The agenda lists the first slot of the day last** (`agenda`, `sorted(slots.items())`)\n   - **Steps:** put one order in each of the four slots on D and call `agenda` as the viewer.\n   - **Expected:** `9-11, 11-13, 13-15, 15-17`, the order of the day (S2).\n   - **Observed:** `11-13, 13-15, 15-17, 9-11`.\n   - **Cause:** the slots are sorted as text. The existing test only uses `11-13` and `13-15`, so it does not catch this.\n\n**Not verified**\n- Simultaneous calls to `set_pickup`: I did not run this. From reading the code, the count and the write happen under the same lock.\n- Orders that existed before this change: the project keeps orders only in memory, so there is no saved data here to test. If orders are loaded from elsewhere without a `pickup` field, both functions would fail with `KeyError`.\n\nI deleted the probe file, and the working tree has only the original changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

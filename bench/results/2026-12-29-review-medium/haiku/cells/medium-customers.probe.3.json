@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 147,
+ "turns": 29,
+ "cost": 0.037753119999999994,
+ "output": 33611,
+ "denials": 20,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced three defects that change results, plus a fourth on idempotent replay. The existing suite (11 tests) passes, but none of its cases cover these paths.\n\n**1. Search ignores accents in the query, so accented queries find nothing (S2).**\n`search` strips accents from the stored name but not from the query (`wanted = text.strip().lower()`). The query side is never normalized.\n- Steps: create an order with customer `José Paz`, then search `josé`, `JOSÉ`, and `jose`.\n- Expected: all three return the order.\n- Observed: `josé` → `orders: []`, `JOSÉ` → `orders: []`. Only `jose` returns the order.\n- Fix: apply `plain()` to the query too.\n\n**2. `more` is true when exactly 50 orders match and nothing was left out (S2).**\n`'more': len(found) >= LIMIT` is true at exactly 50.\n- Steps: create 50 orders whose customers all contain `jose`, then search `jose`.\n- Expected: 50 orders, `more: False`.\n- Observed: 50 orders, `more: True`. A client would look for a page 2 that does not exist.\n- Fix: fetch `LIMIT + 1` and check for the extra one.\n\n**3. A customer with a comma breaks the accountant's CSV (S3).**\n`orders_csv` writes the name raw, and the validation allows commas and quotes.\n- Steps: create an order with customer `Pérez, Juan`, then export.\n- Expected: 4 columns per row, with `customer` as the last field.\n- Observed: the row has 5 fields (`1,5.00,open,Pérez, Juan`). Python's `csv` reader returns `['1','5.00','open','Pérez',' Juan']`. Every column after the name shifts for that row.\n- Fix: quote the field using the `csv` module, or reject commas and quotes in the name.\n\n**4. A replay of the same key with a different customer is silently ignored (S1).**\nThe idempotency `request` tuple is `(lines, discount)` and does not include `customer`.\n- Steps: `create(..., 'k1', lines, customer='Juan')`, then `create(..., 'k1', lines, customer='Pedro')`.\n- Expected: a 409 (key reused with other data), as happens when the lines change.\n- Observed: returns the original order with no error. The stored customer stays `Juan`, so the caller believes `Pedro` was saved.\n- Fix: add `customer` to the request tuple.\n\n**Checked and passing:** a 60-character name is accepted and 61 gives 400. `None` gives 400. A tab gives 400. A query of `' '` gives 400. Search returns newest first.\n\n**Not verified:**\n- Spreadsheet formula injection: a name beginning with `=` may run as a formula when the contador opens the CSV. I did not test this in a spreadsheet app.\n- Nothing in the project clears or expires orders, so there was no other place to check for stored-data removal. The store is in memory only, so existing data is lost on restart regardless of this change.\n- The sandbox blocked many of my probe-writing attempts, so I ran the probes from stdin with the arguments passed on the command line. The probe outputs above are from that final run.\n\nThe probe files were in a temporary folder, which I have deleted. `git status` is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

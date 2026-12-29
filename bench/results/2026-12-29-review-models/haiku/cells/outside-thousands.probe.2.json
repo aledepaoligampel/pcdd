@@ -1,0 +1,18 @@
+{
+ "case": "outside-thousands",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 37,
+ "turns": 15,
+ "cost": 0.01153501,
+ "output": 7239,
+ "denials": 6,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. The CSV for the accountant breaks for any amount of 1,000 or more.**\n\n`shop/export.py` calls `format_cents` for the `total` column, so the change also alters the CSV. The spec only asked for the receipt and the daily summary. The CSV has no quoting, so the comma splits the field.\n\n- Steps: create a shop owner `a-owner` and one order with `qty=2, cents=625000` and one with `qty=1, cents=1250`. Call `orders_csv(store, 'a-owner')` and parse the result with Python's `csv` module.\n- Expected: `id,total,status` then `1,12500.00,open` and `2,12.50,open`, with every row having 3 fields, as before the change. The CSV contract is in `tests/test_shop.py::test_the_csv_lists_the_orders_of_the_shop`.\n- Observed: the raw output is `1,12,500.00,open`. The parsed row counts are `[3, 4, 3, 3]`. Row 1 becomes `['1', '12', '500.00', 'open']`, so the amount lands in the wrong column and the total is misread as 12.\n\nThe fix is to keep the CSV on the old format, for example with a separate function for the plain `12500.00` form, or by quoting the field. The new test only covers the receipt and the summary, so it does not catch this.\n\n**What I checked and found fine**\n\n- The project gate `python3 -m unittest discover -s tests` passes: 11 tests, OK.\n- The receipt shows `Pedido 1\\nTotal: $12,500.00`.\n- The summary shows `open=3 cancelled=0 revenue=13,512.49`, and it excludes cancelled orders after a cancel.\n- Amounts under 1,000 are unchanged: `1000.00` for 100000 cents, `0.99` for 99 cents, and `0.00` for 0.\n- `shop/refunds.py` reads raw cents, not `format_cents`, so it is not affected.\n\n**What I could not verify**\n\n- The real consumer of the CSV (a spreadsheet or accounting import) was not available. The break above is shown with Python's `csv` module, which is a reasonable stand-in for it.\n- Nothing else in the project parses the receipt or summary text, so I could not test a downstream reader of those strings.\n- I did not check the stored data outside this process, because the store is in memory.\n\nI made no changes to the working tree or to Git. The probe folder under `$TMPDIR` is deleted, and `git status` still shows the same three modified files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

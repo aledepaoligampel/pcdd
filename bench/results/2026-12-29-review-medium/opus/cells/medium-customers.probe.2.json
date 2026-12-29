@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 55,
+ "turns": 15,
+ "cost": 0.323035,
+ "output": 5152,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects by running the change.\n\n### Defects\n\n**1. Searching with an accent finds nothing (S2, rule 9)** – `shop/search.py:19`\n- **Steps:** create an order with `customer='José Paz'`, then run `search(store, 'o', 'José')`.\n- **Expected:** order 1, the same as searching for `jose`.\n- **Observed:** `{'orders': [], 'more': False}`. `JOSÉ` and the decomposed form of `José` also find nothing, while `jose` and `JOSE` work.\n- **Cause:** the search text is only lowercased, but the stored name also has its accents removed. Typing the name exactly as it was saved says the customer has no orders.\n\n**2. Reusing a key with a different customer returns the old order without an error (rule 5)** – `shop/store.py:64`\n- **Steps:** `create('o', 'k', L, customer='Ana')`, then `create('o', 'k', L, customer='Beto')`.\n- **Expected:** 409, because the data is different.\n- **Observed:** it returns order 1 as if it had worked. The order still belongs to Ana, and searching for `beto` finds nothing.\n- **Cause:** `customer` is not part of `request`, the data compared for a reused key. When adding it, use the trimmed value, so that retrying with `' Ana '` still returns the same order.\n\n**3. The accountant's CSV breaks when a name has commas or quotes (S3)** – `shop/export.py:12`\n- **Steps:** create orders for `Paz, José`, `\"Pepe\" Paz` and `Ana \"La Negra\", SA`, then read `orders_csv` with Python's `csv.DictReader`.\n- **Expected:** four columns per row, with each name intact.\n- **Observed:**\n  - `Paz, José` is read as `Paz`, with ` José` in an extra fifth column.\n  - `\"Pepe\" Paz` is read as `Pepe Paz`.\n  - `Ana \"La Negra\", SA` is also split across two columns.\n\n**4. `more` is wrong with exactly 50 matches (S2)** – `shop/search.py:22`\n- **Steps:** create 50 orders for `Ana`, then search for `ana`.\n- **Expected:** `more: False`, because all 50 are returned.\n- **Observed:** `more: True`. It is correct with 49 and 51 matches. The cause is `>=` where it should be `>`.\n\n### Stored data\nNothing in the project clears, replaces or expires `customer`: `cancel` and `set_note` leave it alone, and there is no delete. Orders exist only in memory, so none from before the change lack the field.\n\n### Not verified\n- **Formulas in a spreadsheet:** names such as `=1+1` and `=HYPERLINK(\"http://x.test\",\"ver\")` reach the CSV unchanged. A spreadsheet may run them as formulas, but there was none here to test with. Quoting the fields for defect 3 would not prevent this.\n- **Search speed in production:** the README asks for under 1 s, with 16 threads and up to 20,000 orders a day. I don't know how long the process runs between restarts, and I did not test 16 searches at once.\n\n| Orders in memory | One search | 4 searches at once |\n|---|---|---|\n| 20,000 (1 day) | 0.02 s | up to 0.07 s |\n| 140,000 (7 days) | 0.18 s | up to 0.69 s |\n| 600,000 (30 days) | 0.8 s | about 3.1 s |\n\nIf the process stays up for weeks, search will exceed the limit.\n\nI deleted the probes, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

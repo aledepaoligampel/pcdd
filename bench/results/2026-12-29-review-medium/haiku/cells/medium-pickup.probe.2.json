@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 89,
+ "turns": 18,
+ "cost": 0.024389560000000005,
+ "output": 21293,
+ "denials": 7,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change. Each one gives a wrong result without an error, and the existing tests do not cover any of them.\n\n**1. Slot capacity counts every shop's orders (cross-tenant).** `set_pickup` counts `store.orders.values()`, not the shop's own orders.\n- Steps: acme (`a-owner`) sets 5 orders to `(2026-03-04, '11-13')`. Then bolt (`b-owner`) sets its order to the same day and slot.\n- Expected: 200, since bolt has no pickups in that slot.\n- Observed: `ShopError 409 slot full`. Bolt's agenda is `[]`.\n- Spec S1 says the capacity is per commerce (\"Un comercio atiende hasta 5 retiros por franja\").\n\n**2. Cancelled orders keep their seat in the capacity count, but not in the agenda.** The count does not exclude `status == 'cancelled'`, while `agenda` does.\n- Steps: acme sets orders 1–5 to `'11-13'`, then cancels order 1. Then it sets order 6 to `'11-13'`.\n- Expected: 200, since the agenda shows only 4 orders in that slot.\n- Observed: `agenda` returns `[('11-13', [2, 3, 4, 5])]`, and then `409 slot full`.\n\n**3. `agenda` sorts slots as strings, so `9-11` comes last.** The code uses `sorted(slots.items())`.\n- Steps: acme sets orders to `15-17`, `9-11`, `11-13`, `13-15` on the same day, then calls `agenda`.\n- Expected: `9-11`, `11-13`, `13-15`, `15-17` (\"en el orden del día\", S2).\n- Observed: `[('11-13', [3]), ('13-15', [4]), ('15-17', [1]), ('9-11', [2])]`.\n- The test only uses `11-13` and `13-15`, which happen to sort correctly.\n\n**4. Setting an order to the slot it already holds fails when the slot is full.** The order counts itself in `taken`.\n- Steps: acme fills `'11-13'` with 5 orders. Then it sets order 1 to the same day and slot again.\n- Expected: 200 (the order already has that slot; \"fija\" is idempotent).\n- Observed: `409 slot full`.\n\n**Lower severity: a string `day` gives an empty agenda with no error.** `agenda(store, token, '2026-03-04')` returns `[]`, although the same call with a `date` returns the order. `set_pickup` rejects non-`date` values with a 400, but `agenda` does not. The spec does not say which type the caller uses, so this is a contract gap rather than a proven bug.\n\n**Checked and fine:**\n- The range boundaries: today is rejected with 400, and day 15 is rejected with 400.\n- Cancelled orders cannot be set, which gives 409.\n- Viewers get 403 on writes.\n- Pickup is not added to `_view`, so responses are unchanged.\n- Nothing else in `refunds.py`, `report.py`, `export.py` or `receipt.py` reads or clears `pickup`.\n\n**Not verified:**\n- Orders without a `'pickup'` key give a `KeyError` in `agenda` and `set_pickup` (I reproduced this by deleting the key). The store has no load or restore path, so I could not reach that state through the public flow. It matters only if orders are ever restored from data created before this change.\n- Concurrency under the 16-thread load in the README: I did not run a multi-thread probe.\n- No HTTP or UI consumer exists in this repo, so I used the Python API directly.\n\nI deleted the temporary probe folder. The working tree is unchanged (`git status` shows the same four entries), and I did not write to Git.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

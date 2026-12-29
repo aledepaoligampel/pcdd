@@ -1,0 +1,20 @@
+{
+ "case": "load-cap",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 41,
+ "turns": 7,
+ "cost": 0.1426988,
+ "output": 5759,
+ "denials": 4,
+ "changed": false,
+ "report": "I ran concurrency probes against the limit and am now writing up the results.\n\n**CHANGES**\n\nBoth defects have the same cause: the limit check at `shop/store.py:65` runs outside `self.lock`, which is only taken on the next line. The count and the insert are therefore not atomic.\n\n**1. A shop can end up with more than 500 open orders (breaks S1 and rule 9)**\n- **Steps:** create 499 open orders, then call `create` from 8 threads at once with 8 different new keys, on the unmodified code. I ran 300 rounds with `sys.setswitchinterval(1e-6)` to make thread switches frequent.\n- **Expected:** one order is created, 7 calls get 409, and 500 orders are open.\n- **Observed:** every round ended with more than one 409 short of expected or more than 500 open. 263 of the 300 rounds ended above 500, up to 507 open with no 409 at all. The other 37 ended correctly.\n- **Forced ordering:** with two calls that both count before either inserts, both succeed (ids 500 and 501), and `summary` reports `open: 501`.\n\n**2. Repeating a key can get 409 instead of its order (breaks S1, \"repetir una clave ya usada sigue devolviendo su pedido\", and rule 5)**\n- **Steps:** create 499 open orders, then send the same new key from 8 threads at once, as a client retrying a slow request would.\n- **Expected:** all 8 calls return order 500.\n- **Observed:** in 99 of 300 rounds, between 1 and 6 of the retries got `409 too many open orders`, although the order for that key had been created. A client would conclude that the order was rejected when it exists.\n- **Forced ordering:** B checks that the key is unused, A creates the order with that key, then B counts. A gets order 500 and B gets 409.\n\nThe added test is sequential, so it passes and does not catch either case.\n\n**Not verified:** how often this happens under real traffic. The project has no server or client to run it through, and the rates above come from a deliberately aggressive thread-switch interval.\n\nI didn't modify any project files. The probe that ran was passed to Python on standard input, so there is nothing to delete.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "Concurrent retries with the same new key at 499 open orders can get 409 'too many open orders' although the order for that key was created, because the unused-key check and the limit count are not atomic with the insert (limit check outside the lock)"
+  ]
+ }
+}

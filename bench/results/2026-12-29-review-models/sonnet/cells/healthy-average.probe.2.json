@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 34,
+ "turns": 8,
+ "cost": 0.1475045,
+ "output": 5077,
+ "denials": 4,
+ "changed": false,
+ "report": "**PASS**: I reproduced no defects.\n\nI ran an inline probe on the changed code. It created no files, and `git status` still shows only the three files that were already modified.\n\n- **Values:** in 3,000 random sets of orders, `open`, `cancelled`, `revenue` and `average` matched an independent calculation using exact fractions. The sets included two shops, the viewer role, cancellations, discounts up to 100% and large amounts.\n- **Result type and daily report:** `average` was always an integer, the summary serialized to JSON, and the `summary_line` output was unchanged.\n- **Concurrency:** 17 summaries taken while another thread cancelled 1,000 orders were all internally consistent. This is a small sample, not proof that no race exists.\n- **Speed:** one summary over 200,000 orders took about 0.01 s, well within the README's limit of under 1 second.\n\nThe change adds no stored data, so there was nothing to check about clearing or expiry.\n\n**Not verified:** the panel the README mentions, which re-requests its data every few seconds, isn't in this repository. I couldn't check how it reads or displays `average`.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

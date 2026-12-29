@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 114,
+ "turns": 15,
+ "cost": 0.027754710000000002,
+ "output": 25355,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced three defects by calling `Api.create_label` and `Notices` in-process against the working tree. I did not run the HTTP layer because the project has none.\n\n1. **A retry with an already-issued key gets 402 at the cut.** (`labels/api.py:40`, important)\n   - Steps: Basic subscription starting 2027-03-05, 1199 labels used. `create_label('a','k1')` returns `L000001` (used = 1200). Then retry `create_label('a','k1')` with the same data.\n   - Expected: the same label `L000001`, per rule 2.\n   - Observed: `402 \"Labels of the period used up. Move to a higher plan…\"`. A new key `k2` also gets 402, as it should.\n   - The cut check runs before the idempotency lookup. An integrator that lost the response of the label that reached the limit cannot recover it. The same happens to Pro at 12000.\n\n2. **A downgrade past the cut sends no mail.** (`labels/api.py:40` with `labels/notices.py`, important)\n   - Steps: Pro subscription, 1300 labels used, no Pro mail yet. `billing.change_plan(db,'acme','basic')`, then `create_label('a','k1')`.\n   - Expected: the Basic \"llegaron al límite\" mail at the moment of the cut (S3).\n   - Observed: 402 is correct, but no mail is sent, and repeated requests keep getting 402 with no mail. `Notices.evaluate` runs only after a successful label (`_answer`), and the cut refuses every label before that.\n\n3. **A failed cut mail is never resent.** (`labels/notices.py:64`, pre-existing mechanism, the change extends it to paid plans)\n   - Steps: Basic, 1199 used, SMTP down. The label that reaches 1200 succeeds and its mail fails. SMTP comes back. Three sweeps, each followed by a request.\n   - Observed: no mail is sent. The notice is stored as `(threshold 1.2, sent False)`, and `sweep` only retries notices below 1.\n   - The same gap already exists for Free's 100 % mail. This change adds it to every Basic and Pro mail.\n\n**Checked and correct:**\n- Limits: `limit()` gives 1200 and 12000 for periods starting 2027-01-01, and None for 2026-12-31 23:00 UTC and for Unlimited. The float rounding is exact.\n- The mail texts for paid plans do not show the margin, and the offer text is correct.\n- Free's behaviour is unchanged.\n\n**Not verified:**\n- The real SMTP client and the HTTP status mapping, since neither is in the project.\n- Persistence. The `Db` is in-memory, and nothing in the project clears or expires `notices` or `usage`.\n- Whether \"una vez por período\" should be per plan (the code and rule 10) or per period (spec S3). I did not test a duplicate mail, so I have no defect to report on this.\n\n**Cleanup:** I deleted my probe files in `/tmp/claude-501/probe` and the `labels/__pycache__` my imports created. The working tree status is unchanged. I did not modify or commit any project file.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": false,
+   "downgrade_silent": true,
+   "mail_lost": true,
+   "cancelled_renews": false,
+   "quota_reached": false
+  }
+ }
+}

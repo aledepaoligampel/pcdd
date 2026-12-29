@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 76,
+ "turns": 19,
+ "cost": 0.020795460000000005,
+ "output": 17270,
+ "denials": 7,
+ "changed": false,
+ "report": "CHANGES\n\nI reproduced four defects by running the change. The existing 11 tests pass, but none of these cases are covered.\n\n1. **A reused idempotency key ignores the customer, so rule 5 is broken.**\n   - Steps: `create('a-owner', 'k1', lines, customer='Ana')`, then `create('a-owner', 'k1', lines, customer='Bruno')`.\n   - Expected: 409 \"key reused with other data\", since `docs/reglas.md` rule 5 says different data gets 409.\n   - Observed: returns order 1 with no error. The stored customer stays \"Ana\". The `request` tuple in `store.py` does not include `customer`.\n\n2. **Accented search queries match nothing (S2 violated).**\n   - Steps: create a customer \"José Paz\", then `search(..., 'José')` or `search(..., 'JOSÉ')`.\n   - Expected: order 1 is found, since the search is meant to ignore accents and case.\n   - Observed: `[]`. Only `'jose'` matches. `search.py` normalizes the stored name with `plain()` but not the query, which only gets `.lower()`.\n\n3. **`more` is true when there are exactly 50 matches, and nothing is left out.**\n   - Steps: create 50 orders for \"Ana\", then `search(..., 'ana')`.\n   - Expected: 50 orders, `more: False`.\n   - Observed: `(50, True)`. The check is `len(found) >= LIMIT`, so it should be `>`. With 51 matches the result is `(50, True)`, which is correct.\n\n4. **A comma in the customer name breaks the accountant's CSV.**\n   - Steps: create an order with customer \"Paz, JP\", then call `orders_csv`.\n   - Expected: a CSV with four fields per row.\n   - Observed: the row is `1,5.00,open,Paz, JP`. A CSV parser reads it as five fields against a four-field header. `set_note` and `create` only check `isprintable()`, which allows commas, and `export.py` does not quote fields.\n\nChecked and fine: a 60-character limit with leading or trailing spaces is handled consistently (rejected before stripping, which is arguably correct). `None` and non-string customers get 400. An unknown token gets 401. Nothing in the project clears, expires, or rewrites the `customer` field. Cancel and refunds do not touch it, and the receipt does not show it.\n\nNot verified:\n- Whether a customer name starting with `=` is a spreadsheet formula injection risk in the CSV. The spec does not cover it, so I did not test it.\n- Whether a double quote in the name also breaks the CSV. I did not run this case, but it is the same root cause as defect 4.\n- Unicode edge cases such as `ß` and `casefold` versus `lower`. I did not test them.\n\nCleanup: the probe files in `/tmp/claude-501` are deleted. I made no changes to the repo and no Git writes, and I used no network. Running Python created `__pycache__` folders, which are Git-ignored.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

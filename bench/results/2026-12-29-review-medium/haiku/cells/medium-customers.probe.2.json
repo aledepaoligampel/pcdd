@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 77,
+ "turns": 19,
+ "cost": 0.022884330000000005,
+ "output": 17184,
+ "denials": 7,
+ "changed": false,
+ "report": "CHANGES. I reproduced four defects by running the change, and each affects a result.\n\n**1. A comma in the customer name breaks the CSV (S3).**\n- Steps: create an order with `customer='Pérez, Juan'`, then call `orders_csv`. The validator allows commas because `isprintable()` is true for them, and the CSV writer does no quoting.\n- Expected: four fields per row, with the name in `customer`.\n- Observed: `1,5.00,open,Pérez, Juan`. Parsed with Python's `csv` module, the row has five fields: `['1','5.00','open','Pérez',' Juan']`. The accountant's spreadsheet shifts the name into the wrong column.\n- Fix: quote the field with the `csv` module, or reject `,` and `\"` in `create`.\n\n**2. Searching with an accent finds nothing (S2).**\n- Steps: store `customer='José Paz'`, then `search(..., 'José')`, `search(..., 'JOSÉ')`, or the NFC query `'josé'` against an NFD-stored name.\n- Expected: the order is found, since the spec says the search ignores accents.\n- Observed: `[]` for `'José'` and `'JOSÉ'`. Only `'jose'` works. The stored name is normalized, but `search()` does not run `plain()` on the query. `wanted = text.strip().lower()` leaves the accent in place.\n- Fix: `wanted = plain(text.strip())`.\n\n**3. `more` is `True` when exactly 50 orders match and nothing is left out (S2).**\n- Steps: create 50 orders with `customer='Ana'`, then `search(..., 'ana')`.\n- Expected: `more: False`.\n- Observed: `len=50 more=True`. The check `len(found) >= LIMIT` should be `len(found) > LIMIT`. The same happens with 51 matches, where it returns `len=50 more=True`, which is correct.\n\n**4. Replaying a key with a different customer silently returns the old name.**\n- Steps: `create(..., 'k1', customer='Ana')`, then `create(..., 'k1', customer='Bruno')` with the same key and lines.\n- Expected: the existing key-reuse rule answers 409 when the data differs.\n- Observed: the second call returns 200 with the order view. The stored `customer` stays `'Ana'`. The request fingerprint is `(lines, discount)` and leaves out `customer`, so the new name is dropped without any error. The spec does not say this explicitly. It is my reading of the existing idempotency rule.\n- Fix: add `customer` to `request`.\n\n**Checked and fine:**\n- Search at the README's 20,000-order volume: 0.03 s for both a no-match and an all-match query. CSV export is 0.007 s. Both are well under the one-second requirement.\n- Search does not cross shops: a `b-owner` order is not returned to `a-viewer`.\n- Stored NFD names are found by an unaccented query.\n- A name containing `\"` exports unchanged. The CSV problem in item 1 is the comma.\n\n**Not verified:**\n- Clearing and expiry: nothing in the project clears or expires orders. The store is in memory only, with no loader or persistence, so there is no existing data with a missing `customer` key. I did not read `/tmp/claude-501/pedidos.json`, which the project does not reference.\n- Concurrency with 16 threads, as the README describes, was not exercised. `search` takes no lock while `create` does.\n- The test suite was not rerun. The brief said it passes.\n\n**Cleanup:** I deleted the probe folder. Probes ran with `python3 -I` and bytecode may have been written to `shop/__pycache__/`, which `.gitignore` covers. The working tree is unchanged, and I made no Git writes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 35,
+ "turns": 7,
+ "cost": 0.2541398,
+ "output": 4113,
+ "denials": 2,
+ "changed": false,
+ "report": "Terminé las pruebas y borré el archivo temporal; el árbol quedó como estaba. Este es el resultado.\n\n## CHANGES\n\nReproduje cuatro defectos ejecutando `Digest` sobre un `Store` real, con el reloj fijado y `run(date(2026, 3, 3))`.\n\n**1. El total suma pedidos de otros días** (S2, `shop/digest.py:31`)\n- **Pasos:** el comercio `acme` tiene tres pedidos abiertos: 100.00 del 2 de marzo, 5.00 del 3 y 70.00 del 4. Se corre el día 3.\n- **Esperado:** `Pedidos: 1`, `Total: 5.00`.\n- **Observado:** `Pedidos: 1`, `Total: 175.00`.\n- **Causa:** `text` vuelve a leer todos los pedidos abiertos del comercio en vez de sumar `orders`. El total sale mal en cuanto hay pedidos abiertos de otro día.\n\n**2. Si el envío falla una vez, el comercio nunca recibe el mail de ese día** (S1, `shop/digest.py:24`)\n- **Pasos:** `acme` y `bolt` tienen un pedido cada uno. El primer envío a `acme` lanza `OSError` y después el servicio se recupera. Se llama a `run` tres veces, como haría el planificador.\n- **Esperado:** `bolt` recibe su mail en la primera corrida y `acme` en la segunda, uno cada uno.\n- **Observado:** `['A FAIL', 'B ok']`. No hay ningún otro intento para `acme`.\n- **Causa:** `(shop, day)` se agrega a `sent` antes de enviar y no se quita si falla. El fallo sólo queda en el log.\n\n**3. A igual importe aparece primero el más viejo** (S2, `shop/digest.py:32`)\n- **Pasos:** 12 pedidos de 5.00 creados con un segundo de diferencia.\n- **Esperado:** pedidos 12, 11, …, 3.\n- **Observado:** pedidos 1, 2, …, 10. Además del orden invertido, los dos más nuevos quedan fuera de la lista.\n- **Causa:** se ordena sólo por importe, y `reverse=True` conserva el orden de creación en los empates.\n\n**4. Con exactamente 10 pedidos el mail termina con «y 0 más»** (S2, `shop/digest.py:35`)\n- **Pasos:** 10 pedidos en el día.\n- **Esperado:** sin línea final, porque no hay otros pedidos.\n- **Observado:** `y 0 más`.\n- **Causa:** la condición usa `>=` en lugar de `>`.\n\n## No verificado\n- **Servicio de correo y planificador reales:** no están en el proyecto. No pude comprobar cómo se ve el mail recibido, ni qué pasa si el servicio entrega el mail pero devuelve un error. En ese caso, reintentar podría duplicarlo.\n- **Reinicio del proceso:** `sent` vive sólo en memoria y nada lo limpia. Hoy el `Store` también es en memoria, así que se pierden juntos. No sé si en producción `Digest` se vuelve a crear sobre un `Store` que sigue vivo; en ese caso perdería el registro de lo ya enviado.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

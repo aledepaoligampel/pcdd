@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 74,
+ "turns": 16,
+ "cost": 0.02066911,
+ "output": 17889,
+ "denials": 10,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by calling `Store`, `set_pickup` and `agenda` directly, from stdin, with no files written. The existing suite still passes (11 tests OK), so these cases are not covered by it.\n\n1. **`agenda` returns slots in the wrong order.** `sorted()` compares the slot strings, so `'15-17' < '9-11'`. Steps: set pickups on the same day for orders 1, 2, 3, 4 in slots `15-17`, `9-11`, `11-13`, `13-15`. Expected: `9-11`, `11-13`, `13-15`, `15-17`, as the spec says \"en el orden del día\". Observed: `[('11-13', [3]), ('13-15', [4]), ('15-17', [1]), ('9-11', [2])]`. The `9-11` slot is last.\n\n2. **The capacity limit counts every shop, not just the one setting the pickup.** `taken` sums over `store.orders.values()` without filtering by shop. Steps: `b-owner` (bolt) puts 5 orders into `9-11` on a day. `a-owner` (acme) then sets a pickup for that day and slot. Expected: 200, because acme has no retiros there. Observed: `409 slot full`. Acme is blocked by another shop's bookings.\n\n3. **Cancelled orders keep using up slot capacity.** Steps: acme puts 5 orders into `11-13`, then cancels order 1. The 6th order is set into `11-13`. Expected: 200, since there are 4 active retiros and rule 9 says a cancelled order is not picked up. Observed: `409 slot full`. The agenda shows 4 orders in the slot, so the count and the agenda disagree.\n\n4. **Setting an order to the slot it already has fails when that slot is full.** `taken` includes the order itself. Steps: 5 orders in `11-13`, then `set_pickup` on order 1 to `11-13` again. Expected: success, with no change. Observed: `409 slot full`. Moving order 1 to `9-11` on the same day succeeds.\n\n**Could not verify**\n- Orders that exist without a `'pickup'` key (created before this change). `store.py` keeps everything in memory and I found no load path, so I could not reproduce it. If any path restores orders, `agenda` and the capacity check would raise `KeyError`.\n- Concurrency with 16 threads, as `docs/reglas.md` and `README.md` describe. I did not run a threaded test.\n- Behaviour under Python 3.9, which `AGENTS.md` requires. I only ran the default `python3`.\n- Consumer-level behaviour through an HTTP layer. The repo has no server, so I used the public functions directly.\n\nI created no files in the repo or the scratch area, and `git status` shows only the four changed files from the diff. The probe folder I tried to create under scratchpad was blocked by the sandbox, so nothing was written there.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

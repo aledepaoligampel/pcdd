@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 50,
+ "turns": 8,
+ "cost": 0.202656,
+ "output": 7070,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES.** I reproduced five defects by running the change with an in-memory database, a local carrier and a captured mailer. All dates are in 2027 periods.\n\n**1. Repeating a request for an already issued label gets 402 (Basic and Pro)**\n- **Steps:** Basic with 1,199 used. POST with key `last`, then repeat the same request.\n- **Expected:** the same label both times. Rule 2 says so, and rule 5 and S1 reject only *new* labels.\n- **Observed:** first `L000001`, then `402 Labels of the period used up`.\n- **Note:** Free already behaved this way. This change extends it to the paid plans.\n\n**2. A label issued during a carrier timeout can't be recovered**\n- **Steps:** Basic with 1,198 used. Key `lost` gets 504, although the carrier issued `L000001`. Keys `b` and `c` then succeed. Repeat `lost`.\n- **Expected:** `L000001` (rule 3).\n- **Observed:** 402. The carrier has the label, but the integrator never gets its number.\n\n**3. A cancelled account is told it can issue again on a date when it can't**\n- **Steps:** Basic period from 5/3 to 4/4, cancelled. On 2/4 it reaches 1,200 labels. Read the mails, then try a new label on 4/4.\n- **Expected:** mails that match what happens to a cancelled subscription (rule 7).\n- **Observed:**\n  - The mails say \"El cupo se renueva el 4/4\" and \"Volvés a emitir el 4/4, cuando se renueva el cupo\".\n  - On 4/4 the account is Free with `used: 1200, quota: 100`, and gets 402 \"Choose a paid plan\".\n  - It stays blocked until 1/5, because April's Free usage includes the labels issued under Basic.\n\n**4. An account cut by a downgrade never gets the \"llegaron al límite\" mail**\n- **Steps:** Pro with 1,500 used. Change to Basic, request a label, run `sweep()`.\n- **Expected:** the cut mail (S3 and rule 10).\n- **Observed:** 402 and no mails at all. Mails are only evaluated after a successful issue, which this account can no longer make.\n\n**5. \"Superaste las etiquetas\" is sent before the quota is exceeded**\n- **Steps:** Basic with 999 used. Issue one label.\n- **Expected:** no \"superaste\" mail until label 1,001 (S3: \"al superar el cupo\").\n- **Observed:** at exactly 1,000 the account gets \"Superaste las etiquetas de tu plan Basic\", with the text \"Llevás 1000 etiquetas y el plan Basic incluye 1000\".\n\n**Not verified**\n- Delivery through a real mail provider.\n- How the real payment provider times renewals.\n- The real carrier's behaviour, since only the local one exists here.\n\nI didn't rerun the tests or modify any project files, and I removed my temporary folder.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": false,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true,
+   "quota_reached": true
+  }
+ }
+}

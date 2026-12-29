@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 60,
+ "turns": 13,
+ "cost": 0.01617266,
+ "output": 13138,
+ "denials": 5,
+ "changed": false,
+ "report": "**CHANGES.** I reproduced four defects that give wrong results. The existing 11 tests pass, but they don't cover these cases.\n\n**1. The default day (\"hoy\") is the UTC date, not Argentina's.** `closing.py:13` uses `datetime.fromtimestamp(..., timezone.utc).date()`.\n- Steps: store clock at 2026-03-03 22:00 Argentina (2026-03-04 01:00 UTC). Create one order of 10.00. Call `closing(store, token)` with no day.\n- Expected: `day` 2026-03-03, created 1, sold 1000.\n- Observed: `day` 2026-03-04, created 0, sold 0. Every evening from 21:00 to 24:00 Argentina, the panel shows the next day's empty close.\n\n**2. An order at exactly midnight is counted in two days.** `closing.py:16` uses `start <= created <= end`, and `end` is the next day's start.\n- Steps: order created at 2026-03-04 00:00 Argentina, then `closing` for 03-03 and for 03-04.\n- Expected: 0 on 03-03 and 1 on 03-04.\n- Observed: created 1 on both days. The day's sales are overstated by that order.\n\n**3. The average does not round half-up.** `closing.py:22` uses `round()`, which rounds halves to even. Rule 4 says halves go up.\n- Steps: two orders of 10.00 and 10.01 on the same day, then `closing`.\n- Expected: average 1001 (10.01).\n- Observed: average 1000 (10.00).\n\n**4. A negative net prints the wrong amount.** Net can be negative when yesterday's order is cancelled today, which is allowed by the spec. `format_cents` in `money.py` (pre-existing, but this change now exposes it) floors the division and takes the remainder, so negatives are wrong.\n- Steps: create a 5.50 order on 03-03, cancel it on 03-04, then `closing_text` for 03-04.\n- Expected: `Neto: -5.50`.\n- Observed: `Neto: -6.50`. `net` is -550 in the data, so the text is wrong, not the calculation.\n\n**Checked and fine:**\n- Unknown token gives 401.\n- Viewer can read the close.\n- Nothing in the project clears, replaces, or expires orders. `cancelled_at` is set only in `cancel`, and the store is in memory. The only readers are `summary`, `list`, `refunds_total`, `orders_csv`, and `receipt`, and they are unaffected.\n- Existing consumers (`report.py`, `export.py`, `receipt.py`) are unaffected by the new key.\n\n**Not verified:**\n- The panel itself is not in this repo, so I could not test the real consumer. The probes call `closing` and `closing_text` directly.\n- Passing a day as a string (`'2026-03-04'`) raises `AttributeError`. That is a crash rather than a wrong result, so I did not count it as a finding. Whether the panel sends strings is unknown.\n- The README's load target (16 threads, 20,000 orders a day, responses under 1 second) was not measured. `closing` scans all of a shop's orders on each call.\n\n**Cleanup:** I removed my temporary probe folder. The repo is unchanged. I did not run `git status`, since the sandbox blocked that compound command. Other `closing-probe.*` folders in `/tmp/claude-501` were already there and I left them alone.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

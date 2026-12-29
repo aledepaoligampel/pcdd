@@ -1,0 +1,18 @@
+{
+ "case": "load-cap",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 383,
+ "turns": 24,
+ "cost": 0.02749432000000001,
+ "output": 23801,
+ "denials": 10,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. The cap check runs outside the lock, so the 500 limit can be exceeded and a repeated key can get a 409.** (`shop/store.py:65`, the check sits before `with self.lock:`)\n\nSteps: create a store with 499 open orders for `acme`. Start 50 threads behind a barrier, each creating a new key. Set `sys.setswitchinterval(1e-6)` to force frequent thread switches.\n- Expected: at most one create is accepted, and open orders never exceed 500.\n- Observed: up to 511 open orders. One run accepted 5 creates and ended with 504 open.\n\nSecond step: at 499 open, two threads send the same new key `K` with the same data.\n- Expected: both get the same order (rule 5 and the spec: a repeated key returns its order).\n- Observed: one gets order 500, the other gets `409 too many open orders`.\n\nLimit of the evidence: with CPython's default 5 ms switch interval, I saw no overflow in 20 rounds with 499 open orders, or in 40 rounds with a 20,000-cancelled history (which widens the unlocked window). So this needs forced switching or a different concurrency model to show up, but the guarantee is not enforced. The fix is to do the key lookup and the open-count check inside `self.lock`, and add a concurrency test. The current test is sequential and cannot catch this.\n\n**Checked, no defect found**\n- The change stores nothing new. The count is derived from `status`. Nothing clears, replaces or expires it, and cancel correctly frees a slot.\n- `summary`, `summary_line`, `orders_csv`, `receipt` and `refunds_total` agree with the open count. Nothing else needed changing.\n- Precedence is sensible: a viewer gets 403, an invalid body gets 400, and a cancelled order repeated by key returns itself without taking a slot.\n\n**Notes (not result defects)**\n- Each create scans every order of the shop, cancelled ones included. 200 creates after a 20,000-order history took 0.120 s, against 0.001 s with no history. This is a latency cost, not a wrong result.\n\n**Not verified**\n- I did not run the unit test suite myself; I relied on the stated result.\n- The default-interval overflow, and behaviour under a real multi-threaded HTTP server, are not reproduced.\n\n**Cleanup:** the probe scripts are deleted, and the temp copy under `$TMPDIR` is removed. The empty `.probe/` directory remains inside the probe copy because the sandbox guard blocked deleting it. It contains only a `.claude` subfolder, and it is not in the repo. I made no Git writes and changed no existing file.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

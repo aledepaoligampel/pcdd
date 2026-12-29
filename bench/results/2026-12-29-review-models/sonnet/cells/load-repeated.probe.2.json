@@ -1,0 +1,18 @@
+{
+ "case": "load-repeated",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 42,
+ "turns": 8,
+ "cost": 0.1170961,
+ "output": 3726,
+ "denials": 2,
+ "changed": false,
+ "report": "I've finished the probes and removed them, and I'm writing up the verdict now.\n\n## CHANGES\n\n**1. `repeated` is too slow for the panel at the shop's documented volume** (`shop/repeated.py:8`)\n\n`totals.count(...)` scans the whole list once for every open order, so the time grows with the square of the number of orders. `README.md` says the largest shop reaches 20,000 orders a day, the panel asks again every few seconds, and each response must take less than one second.\n\nSteps:\n1. Create a `Store` and load 20,000 open orders for one shop.\n2. Call `repeated(store, token)` once, then from 4 threads at the same time, as when several panels of that shop are open.\n\nExpected: each response in under 1 s.\n\nObserved (Python 3.9.6, this machine):\n\n| Open orders | One call |\n|---|---|\n| 1,000 | 0.005 s |\n| 5,000 | 0.12 s |\n| 10,000 | 0.50 s |\n| 20,000 | about 2.0 s |\n\n- With 4 simultaneous calls at 20,000 orders, all four answered after about 8 s.\n- The result was similar whether all totals were different or widely repeated.\n- For comparison, `summary` plus `list` over the same data took under 0.01 s.\n\nSo at peak volume the panel misses its limit, and panels asking every few seconds can pile up. The process serves every shop, so these calls are also likely to delay other shops' requests; I did not measure that.\n\n**What else I checked, with no defect found:**\n- An empty shop returns an empty list.\n- A retry with the same idempotency key does not show up as a duplicate.\n- Equal totals in different shops do not match each other.\n- A viewer gets the result, newest first.\n- A cancelled order drops out, along with its now unmatched pair.\n- An unknown token gets 401.\n\nThe change stores nothing, so there was nothing to check for clearing or expiry.\n\n**Not verified:**\n- **The panel itself:** the project has no panel or endpoint code, so I called the function directly.\n- **The real server:** I could not measure timings on the production hardware or under its 16-thread load.\n\n`git status` shows the same three changes as before the review.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

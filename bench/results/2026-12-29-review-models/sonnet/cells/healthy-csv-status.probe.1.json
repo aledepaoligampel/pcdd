@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 23,
+ "turns": 5,
+ "cost": 0.11803469999999999,
+ "output": 3400,
+ "denials": 2,
+ "changed": false,
+ "report": "**PASS.** I reproduced no defects in this change.\n\nI ran these probes against the changed `orders_csv`, and all behaved as the spec says:\n\n- **Filtering:** `open` and `cancelled` return only matching rows, and together they add up to exactly the unfiltered CSV. With no `status`, all orders are returned. With no orders, you get just the header.\n- **Invalid values:** `''`, `'OPEN'`, `' open'`, `0`, `False`, `['open']` and `b'open'` all get 400.\n- **Access:** a viewer gets 403, even with an invalid `status`, and an unknown token gets 401. Another shop's owner sees only its own orders.\n- **Concurrent cancels:** over 200 runs, each with a thread cancelling orders during the export, no row had a status that didn't match the filter.\n\nThe change stores nothing, so there was nothing to check for clearing or expiry. I didn't rerun the test suite, and `git status` shows only the three files that were already modified.\n\n**Not verified:** the project has no HTTP layer or other caller that passes `status`, so I couldn't check how a request parameter reaches the function. A caller that sends an empty string to mean \"all\" would get a 400, which matches the spec's \"any other value\". I didn't time the export at the README's 20,000 orders.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

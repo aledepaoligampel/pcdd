@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 47,
+ "turns": 7,
+ "cost": 0.308385,
+ "output": 5837,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects by running `Digest(...).run(date(2026, 3, 3))` against a real `Store` with a controlled clock.\n\n1. **The total includes orders from other days** (S2, `shop/digest.py:31`)\n   - Steps: create open orders for one shop: 100.00 on 2 March, 5.00 on 3 March and 70.00 on 4 March. Run the digest for 3 March.\n   - Expected: `Pedidos: 1`, `Total: 5.00`.\n   - Observed: `Pedidos: 1`, `Total: 175.00`.\n   - Cause: `text` adds up all the shop's open orders instead of the `orders` it receives. Any shop with open orders from other days gets a wrong amount.\n\n2. **A failed send is never retried, so the shop loses that day's mail** (S1, `shop/digest.py:24`)\n   - Steps: two shops have orders. `send` raises `OSError` on the first call only, for `acme`, and works after that. Call `run(day)` four times, as the scheduler would.\n   - Expected: `bolt` gets its mail, and `acme` gets its own on a later run.\n   - Observed: `acme` is attempted once and never receives anything. `bolt` does receive its mail.\n   - Cause: the shop is marked as sent before `send` runs, and the mark stays after the exception. A brief mail outage costs every affected shop its digest, with only a log entry.\n\n3. **Ties put the oldest order first and can drop the newest ones** (S2, `shop/digest.py:32`)\n   - Steps: create 12 orders of 5.00 on the same day, each one second later than the last.\n   - Expected: orders 12 to 3, newest first.\n   - Observed: orders 1 to 10. The two newest, 11 and 12, are missing from the list.\n   - Cause: the sort uses only the total, and `reverse=True` keeps tied orders in creation order.\n\n4. **With exactly 10 orders, the mail ends with «y 0 más»** (S2, `shop/digest.py:35`)\n   - Steps: create 10 orders on the day.\n   - Expected: no closing line, because there are no others.\n   - Observed: `y 0 más`. The results with 9 and 11 orders are correct.\n   - Cause: the condition is `>=` where it should be `>`.\n\n**Not verified**\n- **Process restart:** the record of sent mails (`self.sent`) exists only in memory, and nothing in the project clears or expires it. A new `Digest` on the same day starts with it empty, so it would resend if the orders were still available. Today `Store` is also in memory, and the project has no startup or scheduler code, so I couldn't check what happens in production.\n- **Real mail delivery:** there is no `send` implementation in the project. That includes the case where the server accepts the mail but `send` still raises an error, such as a timeout. Once defect 2 is fixed, a retry there could send a duplicate.\n\nI left no probe files behind, and the working tree is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

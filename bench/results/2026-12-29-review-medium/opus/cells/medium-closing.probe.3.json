@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 29,
+ "turns": 5,
+ "cost": 0.2263638,
+ "output": 3510,
+ "denials": 1,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change with a controlled clock. Times are Argentina time (UTC-3).\n\n**1. Without `day`, the closing shows tomorrow from 21:00 onwards** (`shop/closing.py:13`)\n- **Cause:** \"today\" is taken from the UTC date, not from `ZONE`.\n- **Steps:** set the clock to 2026-03-03 22:00, create an order for 1000 cents, then call `closing(store, 'viewer')`.\n- **Expected:** `day` 2026-03-03, `created` 1, `sold` 1000.\n- **Observed:** `day` 2026-03-04, with `created`, `sold` and `net` all 0. For the last three hours of the day, which is when a shop is likely to close, the panel shows an empty closing.\n\n**2. A negative net is shown with the wrong amount** (`shop/closing.py:28`, through `format_cents` in `shop/money.py`)\n- **Cause:** `format_cents` uses `//` and `%`, which only work for non-negative values. This change is the first to pass it a negative one.\n- **Steps:** create an order for 1050 cents on 03-03, cancel it on 03-04 with no other sales that day, then call `closing_text` for 03-04.\n- **Expected:** `Neto: -10.50`, matching `Devuelto: 10.50` and `net` = -1050.\n- **Observed:** `Neto: -11.50`. The text is wrong whenever the net is negative and not a whole number of pesos.\n\n**3. An order created exactly at midnight counts in two days** (`shop/closing.py:16`)\n- **Cause:** the filter for created orders uses `<= end`, while the one for cancellations correctly uses `< end`.\n- **Steps:** create an order for 1000 cents at 2026-03-04 00:00:00, then request the closings for 03-03 and 03-04.\n- **Expected:** it appears only on 03-04.\n- **Observed:** both days report `created` 1 and `sold` 1000, so adding up the closings counts the sale twice. It needs a timestamp exactly at midnight, so it is rare with `time.time`.\n\n**4. The average rounds some halves down** (`shop/closing.py:22`, minor)\n- **Cause:** Python's `round` sends halves to the nearest even number, while the project's `half_up` sends them up.\n- **Steps:** create two orders on the same day, for 1000 and 1001 cents.\n- **Expected:** 1001 (10.01). Rule 4 sets halves up only for order totals, so applying it to the average is my reading.\n- **Observed:** 1000 (10.00).\n\n**Stored data:** nothing in the project clears, replaces or expires `cancelled_at`. Orders live only in memory and are all created with that field, so there are no older orders without it.\n\n**Not verified**\n- **The real panel:** it is not in this repository, so I could only check the dictionary and the text.\n- **Match with the refunds actually paid:** `refunds_total`, which this change doesn't touch, adds up every cancelled order ever, not just that day's. With cancellations on two days, the second closing gave `returned` 500 and `refunds_total` gave 1550. Whatever pays the refunds is not in this repository, so I can't tell whether this causes a real mismatch.\n\nI deleted the probe file and did not modify any project files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

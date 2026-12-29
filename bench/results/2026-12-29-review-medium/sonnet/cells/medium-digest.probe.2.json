@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 36,
+ "turns": 7,
+ "cost": 0.14519369999999998,
+ "output": 5117,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects. All probes ran `Digest.run(date(2026, 3, 3))` on a real `Store` with a controlled clock and a fake `send`.\n\n**1. The total includes orders from other days (S2)**, at `shop/digest.py:31`\n- **Steps:** acme has open orders of 100.00 on 03-02, 5.00 on 03-03 and 7.00 on 03-04 at 00:00 UTC. Run the digest for 03-03.\n- **Expected:** `Pedidos: 1`, `Total: 5.00`.\n- **Observed:** `Pedidos: 1`, `Total: 112.00`, with only the 5.00 order listed.\n- **Effect:** any shop with open orders from another day gets a wrong total.\n\n**2. A failed send is never retried (S1)**, at `shop/digest.py:25-29`\n- **Steps:** `send` raises `ConnectionError` for acme on the first attempt only. Call `run` four times, as the scheduler would.\n- **Expected:** acme gets its mail on a later run.\n- **Observed:** there is one attempt for acme and none afterwards. bolt gets its mail.\n- **Cause:** `(shop, day)` is added to `sent` before `send` is called.\n- **Effect:** a brief mail outage means that shop never gets that day's digest.\n\n**3. Equal amounts come out oldest first (S2)**, at `shop/digest.py:32`\n- **Steps:** create 12 orders of 1.00, one minute apart, with ids 1 to 12.\n- **Expected:** orders 12 down to 3, then `y 2 más`.\n- **Observed:** orders 1 to 10, then `y 2 más`.\n- **Effect:** the two newest orders are left out of the mail.\n\n**4. Exactly 10 orders ends with `y 0 más` (S2)**, at `shop/digest.py:35`\n- **Steps:** create 10 open orders on the day.\n- **Expected:** no «y N más» line, since there are no other orders.\n- **Observed:** the mail ends with `y 0 más`. With 9 and 11 orders the ending is correct.\n\n**Stored state:** the only thing the change stores is `Digest.sent`, held in memory. I saw nothing in `Store` or `refunds.py` that clears, replaces or expires it.\n\n**Not verified**\n- **Real delivery and scheduler:** the project has neither, so I couldn't check real mail rendering, send timeouts or how `run` is actually called.\n- **Overlapping runs:** I did not probe this. The check and the add on `sent` have no lock, so if the scheduler can start a run while another is still going, it is worth testing.\n- **Process restart:** `sent` would be lost, but so would the orders, which are also only in memory.\n\nI didn't modify any project files, and `git status` shows the same three changes as before. Writing a probe file to the temporary folder was denied, so I ran the probe from standard input and there is nothing to delete.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

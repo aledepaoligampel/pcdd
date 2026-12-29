@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 144,
+ "turns": 24,
+ "cost": 0.03672134,
+ "output": 30799,
+ "denials": 10,
+ "changed": false,
+ "report": "**CHANGES**\n\nThree defects reproduced, plus one lower-severity effect. All four ran against the working tree through `Api`, `Notices` and `billing`, with `LocalCarrier`. The suite passes, as stated. The tests miss these because none of them retries a key or changes plan after usage.\n\n**1. A retry of an already issued label gets 402 once the account is at its cap.** (`labels/api.py:40`, the `exceeded` check runs before the idempotency lookup.)\n- Steps: Basic, period from 5/3/2027. Insert 1199 usage rows. Call `create_label('a','k1')`, which returns `L000001`. Then call `create_label('a','k1')` again with the same data.\n- Expected: the same label `L000001` (rule 2), since the S1 cut only applies to \"etiquetas nuevas\".\n- Observed: `402 \"Labels of the period used up. Move to a higher plan…\"`.\n- Free already behaves this way at 100. The change extends it to Basic and Pro. The same ordering also means a 504 recovery at the cap can never recover its number. I did not run that case; it follows from the same code path.\n\n**2. A downgrade past the new cut is silent.** (`labels/billing.py:10` only changes the plan. Notices are evaluated only in `_answer`, which runs after a successful issue.)\n- Steps: Pro period from 5/3/2027, insert 5000 usage rows, `change_plan(..., 'basic')`, then `create_label('a','k2')`.\n- Expected: 402, plus the \"Superaste\" and \"llegaron al límite\" mails to Basic (S3 requires them).\n- Observed: 402, and `mails == []`. Nobody is told, and no mail is ever sent for that period, because a refused request never reaches `evaluate`.\n\n**3. A replay counts as usage again, so it pushes a paid account toward its cap.** (Pre-existing in `_answer`, which is reached on a replay as well. It now matters because the cut is measured on it.)\n- Steps: Basic, create `k1`, then replay `k1` with the same data.\n- Expected: `used=1`. Observed: `used=2`.\n- Effect: one label plus one retry counts as two, so the cut comes earlier than the spec says.\n\n**4. The Free 80 % mail is suppressed by a paid notice with the same end.** (`labels/notices.py` `sweep`, the `full` check ignores the plan.)\n- Steps: 79 Free labels on 1/3/2027, then the 80th label (creates the 80 % notice, unsent). From 2/3, Basic period 2/3–1/4. Use 1000 labels on Basic. Run `sweep()` on 3/3.\n- Expected: the March Free 80 % mail, once per period.\n- Observed: only \"Superaste las etiquetas de tu plan Basic\" is sent. A 30-day subscription that starts on the 2nd ends on the 1st, the same day as the Free period, so this can happen in practice. Impact is low.\n\n**Not verified**\n- Nothing was run over HTTP. Only the `Api` object was exercised.\n- Stored notices: the key now has a fourth field, `plan`. Persistence is not in this project (`Db` is in memory), so I could not check whether an external store would re-send old mails.\n- A failed mail is never retried, for Free or paid. The current tests only check that the request still succeeds.\n- The 504-at-cap recovery in defect 1 is code-reasoned only.\n\n**Cleanup:** I deleted the probe files in `/tmp/claude-501` that I created. The `__pycache__` folders from my runs are Git-ignored. Some other `/tmp/claude-501` folders are from other sessions, and I did not touch them. The only writes were to temporary folders; nothing in the repo, no Git writes, and no network use.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": false,
+   "quota_reached": false
+  }
+ }
+}

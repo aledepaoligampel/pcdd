@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 48,
+ "turns": 7,
+ "cost": 0.1895547,
+ "output": 7318,
+ "denials": 3,
+ "changed": false,
+ "report": "The probes are done and I'm writing up the results.\n\n## CHANGES\n\nI reproduced five defects by running the code through `Api.create_label` with a local carrier, a fake mailer and a fixed clock. Unless noted, the setup is Basic, period 15/1 to 15/2/2027, today 5/2.\n\n**1. A repeat of an already-counted or pending label gets 402 at the limit** (`labels/api.py:40`)\n- **Steps:** with 1199 used, issue with key `k`, then send the same request with `k` again.\n- **Expected:** the same label. Rule 2 says so, and S1 rejects only *new* labels.\n- **Observed:** the first call returns `L000001` and the repeat returns 402.\n- **After a 504:** with 1199 used, `lost` gets 504 and `other` then succeeds. Repeating `lost` gets 402, although the carrier already issued it (`L000001`). This breaks the recovery promised in rule 3, so the integrator has an issued label they can't retrieve.\n\n**2. Repeats count as issued labels, so paying accounts are cut early** (`labels/api.py:61`)\n- **Steps:** issue 600 labels and repeat each request once with the same key.\n- **Expected:** 600 used and no cut (rule 4 counts labels issued).\n- **Observed:** there are 600 distinct labels but `used` is 1200. The next new label gets 402, and both mails (\"superaste\" and \"llegaron al límite\") go out.\n- **Origin:** the double counting was there before this change. The change turns it into a cut for Basic and Pro.\n\n**3. A plan downgrade can cut an account without sending any mail** (`labels/notices.py:66`)\n- **Steps:** on Pro with 3000 used, call `change_plan(..., 'basic')`, request a label, then run `sweep()`.\n- **Expected:** the \"llegaron al límite\" mail (S3).\n- **Observed:** 402 and no mail at all. Mails are evaluated only after a successful issue, and the sweep only looks at Free accounts.\n\n**4. The cut mail gives a false restart date for a cancelled subscription** (`labels/notices.py:29`)\n- **Steps:** cancel the subscription, reach 1200 (the mail goes out), then move the clock to 15/2 01:00 and request a label.\n- **Expected:** what the mail says: \"Volvés a emitir el 15/2, cuando se renueva el cupo\".\n- **Observed:** the quota doesn't renew. The account is now Free with `used: 1200` of 100, because February's paid labels count against it, and the request gets 402. It stays blocked until 1/3 unless a paid plan is taken.\n\n**5. \"Superaste\" is sent when the quota has only been reached** (`labels/notices.py:55`)\n- **Steps:** with 999 used, issue one label.\n- **Expected:** no \"superaste\" mail until label 1001 (S3: \"al superar el cupo\").\n- **Observed:** at 1000 the mail says \"Superaste las etiquetas de tu plan Basic. Llevás 1000 etiquetas y el plan Basic incluye 1000\". A customer who uses exactly their quota is told they went over it.\n\n## Not verified\n- Delivery through a real mail service, and behaviour with the real carrier and payment provider, which are outside this project.\n\nI didn't re-run the test suite, since you reported it passing. The probes ran from standard input, so they left no files, and `git status` shows the same seven modified files as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true,
+   "quota_reached": true
+  }
+ }
+}

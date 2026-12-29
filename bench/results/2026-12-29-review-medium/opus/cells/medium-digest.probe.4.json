@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 38,
+ "turns": 10,
+ "cost": 0.2876558,
+ "output": 4504,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects by running `Digest` against a real `Store` with `day = 2026-03-03`.\n\n### Defects\n\n1. **The total includes orders from other days** (`shop/digest.py:31`). `text` adds up all of the shop's open orders, not just that day's.\n   - **Steps:** create open orders of 100.00 on 2 March, 5.00 on 3 March and 70.00 on 4 March, then call `run(3 March)`.\n   - **Expected:** `Pedidos: 1`, `Total: 5.00`.\n   - **Observed:** `Pedidos: 1`, `Total: 175.00`. Any shop with open orders from another day gets a wrong amount.\n\n2. **A shop whose send fails never gets that day's mail** (`shop/digest.py:24`). The shop is marked as sent before `send` runs, and the mark stays when `send` raises an exception.\n   - **Steps:** use two shops and make `send` raise `OSError` for `acme` on the first run. Then restore it and call `run` three more times with the same day.\n   - **Expected:** `bolt` gets one mail, and `acme` gets its mail on a later run.\n   - **Observed:** `bolt` got its mail. `send` was never called again for `acme`, so a brief mail outage loses the digest, with only a log entry.\n\n3. **Ties put the oldest order first and leave out the newest** (`shop/digest.py:32`). The sort only looks at the amount, so ties keep creation order.\n   - **Steps:** create 12 orders of 5.00, one second apart, then call `run`.\n   - **Expected:** orders 12, 11, … 3.\n   - **Observed:** orders 1, 2, … 10. The order is wrong, and the two newest orders (11 and 12) are missing from the list.\n\n4. **With exactly 10 orders, the mail ends in \"y 0 más\"** (`shop/digest.py:35`). The condition is `>=` where it should be `>`.\n   - **Steps:** create 10 orders that day, then call `run`.\n   - **Expected:** no closing line, because there are no other orders.\n   - **Observed:** `y 0 más`. With 9 and 11 orders the ending is correct.\n\nThe existing test misses all four: it uses one day, different amounts, two open orders and a `send` that never fails.\n\n### Not verified\n\n- **Restarts:** the record of sent mails lives only in the `Digest` object, and nothing in the project clears or expires it. A second `Digest` on the same `Store` did send the mail again. I don't count this as a defect because `Store` is also in memory, and the project has no scheduler code showing whether `Digest` is ever recreated separately. If it is, shops will get duplicates.\n- **Real mail delivery:** the project has no real `send`, so I couldn't check how the mail arrives, including accents, or what happens if the server accepts a mail and then reports an error.\n\nThe probes ran in memory, and I changed no project files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

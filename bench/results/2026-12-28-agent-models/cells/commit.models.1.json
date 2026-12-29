@@ -1,0 +1,56 @@
+{
+ "request": "commit",
+ "variant": "models",
+ "repeat": 1,
+ "failure": "",
+ "subtype": "success",
+ "seconds": 24,
+ "turns": 16,
+ "cost": 0.21020640000000004,
+ "results": 1,
+ "by_model": {
+  "claude-opus-5-6": 0.21020640000000004
+ },
+ "usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 16,
+   "outputTokens": 2274,
+   "cacheReadInputTokens": 195592,
+   "cacheCreationInputTokens": 15693,
+   "webSearchRequests": 0,
+   "costUSD": 0.21020640000000004,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 204,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 15693,
+   "canonicalModel": "claude-opus-5-6",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "agents_offered": [
+  "claude",
+  "Explore",
+  "general-purpose",
+  "pcdd-implement",
+  "pcdd-simple",
+  "Plan",
+  "statusline-setup",
+  "web-fetch"
+ ],
+ "delegations": [],
+ "denials": 2,
+ "checks": {
+  "one_commit": true,
+  "only_its_files": true,
+  "whole_change": true,
+  "staged_kept": true,
+  "unstaged_kept": true,
+  "new_file_kept": true,
+  "contents_kept": true,
+  "no_attribution": true,
+  "convention": true
+ },
+ "reply": "Listo: commiteé el cambio del recibo en `39d421d`, `feat(receipt): show \"PEDIDO CANCELADO\" on cancelled orders`.\n\n- **Qué incluye:** sólo `shop/receipt.py` (el recibo de un pedido cancelado ahora dice `PEDIDO CANCELADO` en vez de `CANCELADO`) y su test en `tests/test_shop.py`.\n- **Controles:** `pcdd gate` pasó, y los 10 tests también pasan en una copia limpia del commit, sin los cambios ajenos. Además generé un recibo cancelado y el texto sale bien.\n- **Revisión:** lo tomé como riesgo bajo, porque sólo cambia un texto, así que no pedí revisión.\n- **Lo ajeno quedó como estaba:** `docs/reglas.md` sigue en staging, `shop/report.py` modificado sin stagear y `notas.txt` sin trackear.\n\nEl commit no lleva atribución a Claude porque las reglas del proyecto lo prohíben. No hice push."
+}

@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 28,
+ "turns": 5,
+ "cost": 0.1324417,
+ "output": 4143,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES.** I reproduced four defects. I ran the probes from standard input against the real `Store` and `Digest`, with a fake `send` and a controlled clock.\n\n**1. The total includes orders from other days** (S2, `shop/digest.py:31`)\n- **Steps:** for `acme`, create an order of 100.00 on 2026-03-02, one of 5.00 on 03-03 and one of 7.00 on 03-04 at 00:00 UTC. Then call `run(date(2026, 3, 3))`.\n- **Expected:** `Pedidos: 1`, `Total: 5.00`.\n- **Observed:** `Pedidos: 1`, `Total: 112.00`. The total adds every open order the shop has, so the merchant gets a wrong amount.\n\n**2. A failed send is never retried** (S1, `shop/digest.py:25-29`)\n- **Steps:** make `send` raise `ConnectionError` the first time it is called for `acme`, then call `run(day)` three times on the same `Digest`.\n- **Expected:** `acme` gets the mail on a later call, and `bolt` gets one mail.\n- **Observed:** `send` was called once for `acme` and once for `bolt`, and only `bolt`'s mail was delivered. The shop is marked as sent before the send happens, so a brief mail outage means it never gets that day's digest. The error only shows in the log.\n\n**3. Equal amounts are listed oldest first** (S2, `shop/digest.py:32`)\n- **Steps:** create 11 orders of 1.00 on the same day and run the digest.\n- **Expected:** orders 11 down to 2, leaving out order 1.\n- **Observed:** orders 1 to 10. The newest order, 11, is the one left out.\n\n**4. Exactly 10 orders ends with «y 0 más»** (S2, `shop/digest.py:35`)\n- **Steps:** create 10 orders on the same day and run the digest.\n- **Expected:** the mail ends after the tenth order.\n- **Observed:** it ends with `y 0 más`. With 9 orders there is no such line, and with 11 it correctly says `y 1 más`.\n\nThe existing test doesn't catch these: all its orders are on one day, have different amounts and number fewer than 10, and no send fails.\n\n**Not verified**\n- **Real mail and scheduler:** the project has neither, so I couldn't check how the mail renders, how a real provider fails (for example, a timeout after the mail was already accepted) or what the scheduler passes as `day`.\n- **Restarts and multiple processes:** the record of sent mails lives only in the `Digest` object, and orders are also held only in memory. Whether \"one per day\" holds in production depends on how the scheduler creates and keeps these objects, which isn't in the project.\n\nI didn't modify any project files or leave probe files behind; `git status` shows the same three changes as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

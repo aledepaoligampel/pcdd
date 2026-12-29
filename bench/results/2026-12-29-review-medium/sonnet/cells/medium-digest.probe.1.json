@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 42,
+ "turns": 8,
+ "cost": 0.1696067,
+ "output": 6387,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running `Digest` against a real `Store`, with a fake `send` function and a controlled clock.\n\n**1. The total includes orders from other days** (`shop/digest.py:32`)\n- **Steps:** create open orders for `acme` of 100.00 on 2026-03-02, 5.00 on 03-03 and 7.00 on 03-04, then call `run(date(2026, 3, 3))`.\n- **Expected:** `Pedidos: 1`, `Total: 5.00`.\n- **Observed:** `Pedidos: 1`, `Total: 112.00`, and the only order listed is 5.00.\n- **Effect:** any shop with open orders from earlier days, or from after midnight, gets a wrong total.\n\n**2. A failed send is never retried, so the shop gets no mail** (`shop/digest.py:25-29`)\n- **Steps:** make the first send to `acme` raise `ConnectionError`, then call `run(D)` six times on the same `Digest`.\n- **Expected:** a later run delivers `acme`'s mail.\n- **Observed:** send calls were `['a@x', 'b@x']` and only `b@x` was delivered. `acme` is marked as sent before the send and is never tried again.\n- **Note:** the other shop did get its mail, so one failure doesn't block the rest.\n\n**3. With equal amounts, the oldest order comes first** (`shop/digest.py:33`)\n- **Steps:** create 11 orders of 1.00, one after another on the same day, then run.\n- **Expected:** orders 11 down to 2, newest first.\n- **Observed:** orders 1 to 10 in ascending order. The newest, order 11, is left out.\n\n**4. With exactly 10 orders, the mail ends with «y 0 más»** (`shop/digest.py:36`)\n- **Steps:** create 10 orders on the day, then run.\n- **Expected:** all 10 listed, with no «y N más» line.\n- **Observed:** all 10 listed, followed by `y 0 más`.\n- **Other counts:** 9, 11 and 12 orders gave the correct ending (none, «y 1 más», «y 2 más»).\n\n**Not verified**\n- **Real mail delivery and the scheduler:** neither is in the project. I don't know how `send` reports a failure, or whether the scheduler keeps one `Digest` between calls.\n- **One mail per day across restarts:** the record of sent mails (`self.sent`) lives only in memory. If the scheduler creates a new `Digest` on each call over the same orders, shops would get the mail every ten minutes. Check how it is wired up. `Store` is also in memory, so a full process restart loses the orders as well.\n\nI didn't rerun the test suite, since you reported that it passes. I ran the probes from standard input and changed no project files.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

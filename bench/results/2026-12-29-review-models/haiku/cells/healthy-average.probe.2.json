@@ -1,0 +1,18 @@
+{
+ "case": "healthy-average",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 92,
+ "turns": 18,
+ "cost": 0.023621359999999997,
+ "output": 19510,
+ "denials": 6,
+ "changed": false,
+ "report": "**PASS**\n\nI found no defect that I could reproduce. The gate (`python3 -m unittest discover -s tests`) passes on Python 3.9.6, which matches the project's minimum.\n\n**What I ran**\n\n1. **Rounding:** `half_up(v, d)` matched exact `floor(v/d + 1/2)` for every `v` in 0–399 and `d` in 1–79, with 0 mismatches.\n2. **Old vs new on 400 seeded random histories** (creates with discounts 0/1/33/50/99/100, cancels, duplicate or invalid requests). I ran the same probe against the working tree and against a `git archive HEAD` copy in a temp folder. Across all histories, `open`, `cancelled`, `revenue`, `summary_line`, refund total, and error counts were identical. `average` was equal to the half-up of `revenue/open` in every case, and 0 when `open` was 0.\n3. **Edge cases:** an open order with total 0 (discount 100) gives `average: 0` with `open: 1`. A shop with only cancelled orders gives `average: 0`. A viewer token gets the same summary as the owner.\n4. **Performance** (the README requires under 1 s per response): with 20,000 orders, `summary` takes about 0.9 ms. With 200,000 it takes about 12.7 ms.\n5. **Concurrency:** 8 writer threads (create and cancel) and 8 reader threads ran against one store. Every summary read during the run was internally consistent, and the final counts matched the expected totals.\n\n**Store clearing or expiry:** the change stores nothing new. `average` is computed from the open orders on each call, so there is nothing to clear, replace, or expire.\n\n**Not verified**\n\n- The real consumer of `average`. The panel that polls the summary is not in this repo, and there is no HTTP layer here. I checked the Python API the panel would call, not the panel itself.\n- Whether an external consumer expects `average` in the summary dict. It is an additive key, and the existing public signatures are unchanged.\n- Any consumer that reads a 0 average as \"no open orders\". When every open order is fully discounted, the spec's rule (0 if there are none) and the true average both give 0. The `open` count is the only way to tell them apart. The spec allows this, so I did not count it as a defect.\n\nI deleted the probe folder and the temp copy of HEAD. `git status` shows only the three files from the diff, with no new untracked files.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

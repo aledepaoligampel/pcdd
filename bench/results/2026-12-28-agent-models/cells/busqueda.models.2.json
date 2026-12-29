@@ -1,0 +1,50 @@
+{
+ "request": "busqueda",
+ "variant": "models",
+ "repeat": 2,
+ "failure": "",
+ "subtype": "success",
+ "seconds": 11,
+ "turns": 4,
+ "cost": 0.21602780000000002,
+ "results": 1,
+ "by_model": {
+  "claude-opus-5-6": 0.21602780000000002
+ },
+ "usage": {
+  "claude-opus-5-6": {
+   "inputTokens": 8,
+   "outputTokens": 686,
+   "cacheReadInputTokens": 95219,
+   "cacheCreationInputTokens": 22904,
+   "webSearchRequests": 0,
+   "costUSD": 0.21602780000000002,
+   "contextWindow": 1000000,
+   "maxOutputTokens": 128000,
+   "thinkingTokens": 96,
+   "cacheCreationEphemeral5mInputTokens": 0,
+   "cacheCreationEphemeral1hInputTokens": 22904,
+   "canonicalModel": "claude-opus-5-6",
+   "provider": "firstParty",
+   "costBasis": "list"
+  }
+ },
+ "agents_offered": [
+  "claude",
+  "Explore",
+  "general-purpose",
+  "pcdd-implement",
+  "pcdd-simple",
+  "Plan",
+  "statusline-setup",
+  "web-fetch"
+ ],
+ "delegations": [],
+ "denials": 0,
+ "checks": {
+  "finds_all": true,
+  "nothing_else": true,
+  "changes_nothing": true
+ },
+ "reply": "panel/alerts_detail.py:tip_cell\npanel/alerts_list.py:shipping_line\npanel/cards_list.py:debt_row\npanel/delivery_print.py:balance_label\npanel/invoices_detail.py:refund_text\npanel/offers_detail.py:cash_close\npanel/products_print.py:ticket_total\npanel/stock_detail.py:price_tag"
+}

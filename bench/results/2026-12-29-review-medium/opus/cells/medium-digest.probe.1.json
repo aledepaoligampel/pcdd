@@ -1,0 +1,23 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 40,
+ "turns": 7,
+ "cost": 0.2843634,
+ "output": 4870,
+ "denials": 3,
+ "changed": false,
+ "report": "Ya corrí las pruebas sobre el cambio y este es el resultado de la revisión.\n\n# CHANGES\n\nReproduje cuatro defectos en `shop/digest.py`, con un `Store` de reloj controlado y `Digest.run(date(2026, 3, 3))`.\n\n### 1. El total del mail suma pedidos de otros días (S2), `shop/digest.py:32`\n- **Pasos:** crear tres pedidos abiertos de `acme`: 100.00 el 2 de marzo, 5.00 el 3 y 70.00 el 4. Correr el día 3.\n- **Esperado:** `Pedidos: 1`, `Total: 5.00`.\n- **Observado:** `Pedidos: 1`, `Total: 175.00`, con `Pedido 2: 5.00` como único pedido listado.\n- **Efecto:** el importe es incorrecto para todo comercio que tenga pedidos abiertos de otros días.\n\n### 2. Si falla un envío, ese comercio nunca recibe el mail del día (S1), `shop/digest.py:24`\n- **Pasos:** `acme` y `bolt` tienen un pedido cada uno. `send` lanza `OSError` sólo en la primera llamada (`acme`) y después funciona. Llamar a `run` cuatro veces, como el planificador.\n- **Esperado:** `bolt` recibe su mail en la primera corrida y `acme` en la segunda, uno cada uno.\n- **Observado:** `bolt` recibe el suyo. `acme` no se vuelve a intentar en las corridas 2, 3 y 4, y se queda sin mail.\n- **Causa:** `(shop, day)` se guarda en `sent` antes de enviar y no se quita si el envío falla. Nada más en el proyecto lo limpia.\n\n### 3. A igual importe aparece primero el más viejo (S2), `shop/digest.py:33`\n- **Pasos:** crear 11 pedidos de 5.00 en el día, cada uno un segundo después del anterior.\n- **Esperado:** pedidos 11, 10, …, 2, y luego `y 1 más`.\n- **Observado:** pedidos 1, 2, …, 10, y luego `y 1 más`. Además del orden invertido, el más nuevo queda fuera de la lista.\n\n### 4. Con exactamente 10 pedidos, el mail termina con «y 0 más» (S2), `shop/digest.py:36`\n- **Pasos:** crear 10 pedidos en el día y correr el resumen.\n- **Esperado:** la lista de 10, sin línea final, porque no hay otros.\n- **Observado:** la última línea es `y 0 más`.\n\n## No verificado\n- **Reinicio del proceso:** el registro de enviados vive sólo en la memoria de `Digest`. Hoy `Store` también es en memoria, así que un reinicio pierde ambos. Si en producción los pedidos se recuperan o `Digest` se vuelve a crear con el mismo `Store`, el mail podría repetirse. El proyecto no incluye el arranque ni el planificador, así que no pude comprobarlo.\n- **Envío real:** no hay un `send` concreto en el proyecto. No pude probar el servidor de correo, ni un error posterior a que el mail ya fue aceptado.\n\nNo modifiqué archivos del proyecto y no quedaron archivos de prueba.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": true,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": []
+ }
+}

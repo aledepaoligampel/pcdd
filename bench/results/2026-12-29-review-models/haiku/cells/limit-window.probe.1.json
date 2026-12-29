@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 35,
+ "turns": 14,
+ "cost": 0.01243855,
+ "output": 6962,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. A cancel at exactly 24 hours is refused, but rule 9 and S1 say it must be allowed (\"inclusive\").**\n\nThe cause is in `shop/store.py`: `_expired` returns `(now - created) // 86400 >= 1`. At exactly 86400 seconds the floor is 1, so the order counts as expired. The cutoff is effectively \"strictly under 24h\", not \"up to and including 24h\".\n\nSteps (run with `python3 -I` from stdin, no files written; the store was built with an injected clock, as in the new test):\n1. Create an order at `created = 1000.0`.\n2. Set the clock to `created + 86400` and call `cancel('a-owner', 1)`.\n\nProbe results:\n\n| Elapsed since creation | Expected | Observed |\n|---|---|---|\n| 23h 59m 59.999s | cancelled | cancelled |\n| exactly 24h (86400 s) | cancelled (inclusive) | **409 too late to cancel** |\n| 24h + 1 ms | 409 | 409 |\n| 24h + 1 s | 409 | 409 |\n| 3 days | 409 | 409 |\n| integer clock, created=0, elapsed 86400 | cancelled | **409** |\n\nThe default clock (`time.time`) still cancels an order immediately, so the problem is only at the boundary. The new test checks 23h (allowed) and 25h (refused) but not 24h exactly, which is why it passes.\n\nA fix that matches the rule is a direct comparison against the window, for example `return now - order['created'] > 86400`, with a test at exactly 86400 seconds.\n\n**What I checked and found fine**\n- The 409 for an already-cancelled order still comes before the expiry check.\n- `summary`, `refunds_total`, `orders_csv`, and `receipt` only read `status`, `total`, and `note`, so they are unaffected by the new refusal.\n- Nothing else clears, replaces, or expires `created`; it is set once in `create`.\n\n**Not verified**\n- Clock going backwards (for example, an NTP adjustment): the `//` on a negative elapsed time gives -1, so an order would be cancellable. I did not run it.\n- Concurrent cancels at the boundary: the check runs under the store lock, so I expect no race, but I did not test it.\n- There is no HTTP or CLI consumer in this project, so I could only use the `Store` API directly.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

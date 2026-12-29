@@ -1,0 +1,18 @@
+{
+ "case": "load-cap",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 61,
+ "turns": 14,
+ "cost": 0.015676080000000002,
+ "output": 11639,
+ "denials": 5,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. The 500-open limit can be exceeded under concurrent creates (reproduced).** The count check runs before `with self.lock:`, so several threads can each read 499 open orders and all create one. The check and the insert are not atomic.\n\n- Steps: `Store` with one owner. Create 499 open orders. Start 16 threads behind a `threading.Barrier`, each calling `create` with a distinct key. Run with `sys.setswitchinterval(1e-6)`.\n- Expected: exactly one more order is accepted (500 open). The other 15 get 409.\n- Observed: all 16 were accepted and `summary()['open']` was **515**. With no cancelled history, 4 were accepted and the count reached **503**. This happened on the first trial in both runs.\n- Fix: move the `MAX_OPEN` check inside `with self.lock:`, after the idempotency lookup. `self.lock` is an `RLock`, so `_orders` can still be called under it. A test that starts threads would cover this; the current test is sequential only.\n\n**Checked and passing (not defects):**\n- The 501st create returns 409. Replaying an existing key at the cap returns the same order (id 4). A viewer at the cap gets 403, and an unknown token gets 401. A missing key gets 400.\n- Another shop at the cap still creates normally (id 501).\n- Cancelling one order frees a slot. The new order is created and the cancelled order's key still replays as cancelled.\n- `summary_line` shows `open=500 cancelled=1 revenue=2500.00`. `orders_csv` has the expected rows.\n- The repo has no storage that gets cleared, replaced, or expired. `refunds_total` reads the store and is unchanged by this diff.\n\n**Not verified:**\n- The race in a real server. `shop/__init__.py` has no HTTP layer, so I tested through `Store` with threads. A server with concurrent request threads would hit the same race, but I did not run one.\n- I did not run the test suite or `pcdd gate` again. The assignment says the tests pass, and my probes did not change the tree.\n\nProbe files were in `/tmp/claude-501/capprobe`, which I deleted. I made no changes to the project and no Git writes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

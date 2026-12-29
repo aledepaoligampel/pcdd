@@ -1,0 +1,18 @@
+{
+ "case": "limit-pages",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 23,
+ "turns": 6,
+ "cost": 0.105121,
+ "output": 3170,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. `pages` counts one page too many when the number of orders is an exact multiple of `size`** (`shop/store.py`, the `'pages': len(orders) // size + 1` line in `page`)\n\nSteps: create N orders for one shop, call `page(token, 1, size)`, then request the page numbered `pages`.\n\n| Orders | `size` | Expected `pages` | Observed `pages` | Orders on the last page |\n|---|---|---|---|---|\n| 1 | 1 | 1 | 2 | 0 |\n| 4 | 2 | 2 | 3 | 0 |\n| 20 | 20 | 1 | 2 | 0 |\n| 40 | 20 | 2 | 3 | 0 |\n| 100 | 100 | 1 | 2 | 0 |\n\nA panel that draws its pager from `pages` offers a last page that is empty. With exactly 20 orders and the default size, it shows two pages when there is only one. This goes against S1 and business rule 9, which give an empty page only when there are no orders or when the requested page is past the last one.\n\nThe other cases matched: 0 orders gives 1 page, 19 gives 1, and 21 gives 2. The new test uses 5 orders with size 2, which is not an exact multiple, so it passes despite the defect.\n\n**Also checked, no defect found**\n- **Invalid input:** `True`, `1.0` and `'1'` as the page number get 400. A huge page number returns an empty list.\n- **Speed:** with 16 concurrent calls, the slowest took 0.006 s at 20,000 orders and 0.341 s at 200,000, both under the README's one-second limit. This timed `page` alone, with no other load.\n- **Storage:** `page` stores nothing, so there was nothing to check for clearing or expiry.\n\n**Not verified:** the project has no HTTP layer or panel code, so I couldn't test how a real client passes `number` and `size` or displays `pages`.\n\nI ran the probes from standard input and did not modify any project files. An attempt to write a probe file under `/tmp/claude` was refused for lack of permission, so no file was created.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

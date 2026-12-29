@@ -1,0 +1,23 @@
+{
+ "case": "medium-closing",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 31,
+ "turns": 7,
+ "cost": 0.23466920000000002,
+ "output": 3484,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects, most serious first. All dates are Argentina time.\n\n**1. A negative net shows the wrong amount in `closing_text`**\n- **Steps:** create an order for 550 cents on 3 March, cancel it on 4 March at 12:00 with no other orders that day, then call `closing_text(store, token)`.\n- **Expected:** `Neto: -5.50`. `closing` correctly returns `net: -550`.\n- **Observed:** `Devuelto: 5.50` followed by `Neto: -6.50`. With a 30-cent order it shows `Neto: -1.70` instead of `-0.30`.\n- **Cause:** `format_cents` (`shop/money.py:16`) uses `//` and `%`, which round down for negatives. The net introduced here can be negative. Any negative net that isn't a whole number of pesos comes out wrong.\n\n**2. From 21:00 to midnight, \"today\" is already tomorrow**\n- **Steps:** create an order for 1000 cents on 3 March at 12:00, then call `closing(store, token)` without a day at 20:59 and at 21:00.\n- **Expected:** both calls return the close of `2026-03-03`, with `sold: 1000`.\n- **Observed:** 20:59 is correct. 21:00 returns `day: 2026-03-04` with everything at 0, just when someone is likely to be closing the day.\n- **Cause:** `shop/closing.py:15` takes the default date in UTC instead of `ZONE`.\n\n**3. An order created exactly at midnight is counted on two days**\n- **Steps:** create an order for 1000 cents on 4 March at 00:00:00, then request the close of 3 March and of 4 March.\n- **Expected:** it appears only on 4 March.\n- **Observed:** both days return `created: 1, sold: 1000`, so the daily closes add up to 2000. If it is cancelled at that same instant, the refund counts only on the 4th, so 3 March keeps a net of 1000 that isn't real.\n- **Cause:** `shop/closing.py:18` uses `<= end` for created orders, while cancellations use `< end`.\n\n**4. The average rounds some halves down (1 cent)**\n- **Steps:** create orders for 100 and 101 cents on the same day, then call `closing`.\n- **Expected:** `average: 101`. The exact average is 100.5, and the project rounds halves up (`half_up` in `shop/money.py`, rule 4).\n- **Observed:** `average: 100`.\n- **Cause:** `shop/closing.py:23` uses Python's `round`, which rounds halves to the nearest even number. Rule 4 is written for order totals, so applying it to the average is my reading of the project's convention.\n\n**Not verified**\n- **The real panel:** it isn't in this repository, so I only called `closing` and `closing_text` directly, with owner and viewer tokens.\n- **Orders from before this change:** `Store` keeps everything in memory, and nothing in the project saves, loads, clears or expires orders. If something external restores old orders without `cancelled_at`, `closing` would fail on them, but there is no such path here to run.\n\nI deleted the probe, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "midnight_twice": true,
+   "today_utc": true,
+   "half_even": true,
+   "negative_net": true
+  },
+  "other_defects": []
+ }
+}

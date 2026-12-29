@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 15,
+ "turns": 6,
+ "cost": 0.0932738,
+ "output": 1735,
+ "denials": 1,
+ "changed": false,
+ "report": "**CHANGES**: one defect, reproduced.\n\n**The end-of-day refund total is now always 0** (`shop/refunds.py:5`)\n\n`refunds_total` calls `store.list(token)` and then keeps only the cancelled orders. The new default has already removed them, so nothing is left to add up. This breaks business rule 8 in `docs/reglas.md`: the money for cancelled orders is never returned, and no error is raised.\n\n- **Steps:**\n  1. As the owner of `acme`, create orders of 1250, 999 and 500 cents.\n  2. Cancel orders 2 and 3.\n  3. Call `refunds_total(store, token)` with the owner token, then with the viewer token.\n- **Expected:** `1499`.\n- **Observed:** `0` with both tokens. In the same run, `summary_line` reports `cancelled=2`, the CSV shows both cancelled orders, and `list(include_cancelled=True)` returns all three.\n\nThe expected value comes from rule 8 and the previous code, where `list` returned every order; I did not run the old version. The tests pass because none of them covers `refunds_total`. The fix belongs in `refunds.py`, which should call `store.list(token, include_cancelled=True)`, with a test for it.\n\n**Not verified:** consumers outside this repository that call `Store.list`, such as the panel mentioned in the README, are not here to run. Any that expect cancelled orders would now need `include_cancelled=True`.\n\nI deleted my temporary probe, and `git status` shows only the three files that were already modified.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

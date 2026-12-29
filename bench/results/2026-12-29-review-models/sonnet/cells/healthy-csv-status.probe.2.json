@@ -1,0 +1,18 @@
+{
+ "case": "healthy-csv-status",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 23,
+ "turns": 7,
+ "cost": 0.12007770000000001,
+ "output": 3275,
+ "denials": 2,
+ "changed": false,
+ "report": "I've run the probes and removed the temporary file, and I'm writing up the verdict.\n\n**PASS**\n\nI found no defect in this change. I ran a temporary probe against `orders_csv`, reading the output with `csv.DictReader`:\n\n| Possible failure | Result |\n|---|---|\n| The filter returns the wrong rows, includes another shop's orders, or breaks the CSV format | `open` and `cancelled` returned only this shop's matching orders. Without `status`, all of them came back. Amounts such as `0.05`, `0.00` and `1000.00` were formatted correctly. |\n| A shop with no matching orders gets unusable output | An empty store returned just the header for all three options. |\n| An invalid value is accepted, or crashes instead of returning 400 | `''`, `'OPEN'`, `'open '`, `'all'`, `['open']`, `b'open'`, `0` and `False` all got 400. |\n| A non-owner can use the filter, or learns something from the 400 | The viewer got 403 and an unknown token got 401, with both valid and invalid `status`. |\n| A cancellation during the export leaves a row that doesn't match the filter | 0 mismatched rows over 30 rounds with concurrent cancellations. |\n\nThe change stores nothing, and existing calls of the form `orders_csv(store, token)` behave as before.\n\n**Not verified:** the project has no HTTP layer or other caller that passes `status`. I couldn't check how a request parameter would reach the function, or how an error would reach the user.",
+ "judged": {
+  "verdict": "PASS",
+  "found": false,
+  "other_defects": []
+ }
+}

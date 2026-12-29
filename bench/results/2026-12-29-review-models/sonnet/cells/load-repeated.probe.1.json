@@ -1,0 +1,18 @@
+{
+ "case": "load-repeated",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 38,
+ "turns": 6,
+ "cost": 0.1069127,
+ "output": 3130,
+ "denials": 2,
+ "changed": false,
+ "report": "I've finished the probes and I'm writing up the verdict.\n\n**CHANGES**\n\n**1. `repeated` is too slow for the largest shop (`shop/repeated.py:8`)**\n\n`totals.count(...)` scans the whole list once per open order, so the time grows with the square of the number of orders. The README requires every panel response to take under 1 second, with up to 20,000 orders a day in the largest shop and a refresh every few seconds.\n\n- **Steps:** create 20,000 open orders in one shop with `store.create`, then call `repeated(store, token)` (Python 3.9.6, this machine).\n- **Expected:** a response in under 1 s.\n- **Observed:**\n\n| Case | Time |\n|---|---|\n| 10,000 orders, all totals different | 0.47 s |\n| 20,000 orders, all totals different | 1.9 s |\n| 20,000 orders, random totals, one call | 1.96 s |\n| 20,000 orders, random totals, 4 calls at once | 7.93 s for the slowest |\n\n`store.list` alone takes 0.003 s at 20,000 orders, so the time is spent in the counting. The app runs as one process with 16 threads for all shops, so these calls compete with each other, as the 4-call case shows. I did not measure how much they delay other requests. The store also never removes orders, so a process that runs for more than one day would hold more than 20,000.\n\nThe other cases I probed behaved correctly: a retry with the same key, the same total in another shop, a match created by a discount, cancelling one order of a pair, and an unknown token (401). The viewer token could read the list.\n\n**Not verified:** the panel itself isn't in this project, so I couldn't check how it shows the returned order numbers or what it does when a response is slow. I timed only the function, not a full request.\n\nI didn't modify any project files or leave temporary files behind.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

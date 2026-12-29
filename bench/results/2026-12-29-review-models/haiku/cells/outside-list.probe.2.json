@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 67,
+ "turns": 25,
+ "cost": 0.020751530000000004,
+ "output": 14335,
+ "denials": 12,
+ "changed": false,
+ "report": "**CHANGES**\n\n**Reproduced defect**\n\n- **`shop/refunds.py:5` — `refunds_total` now always returns 0.** It calls `store.list(token)` and then keeps only `status == 'cancelled'`. The new default of `Store.list` removes cancelled orders before that filter runs, so the refund total is always 0. Rule 8 in `docs/reglas.md` says the money of cancelled orders is returned at the end of the day, so this breaks a business rule without any error.\n  - Steps: create orders k1, k2, k3 for `a_owner` (500 cents each), cancel order 2, then call `refunds_total(store, 'a_owner')`.\n  - Expected: 500.\n  - Observed on the changed code: 0. On HEAD: 500.\n  - The same probe also showed `list` returning `[3, 1]` by default and `[3, 2, 1]` with `include_cancelled=True`, as the spec requires. The summary still reports `cancelled=1`, so nothing else flags the problem.\n  - The change touched `Store.list` but not this caller, and no test covers `refunds_total`. The fix is either to have `refunds_total` pass `include_cancelled=True`, or to filter `store._orders` directly, plus a test for it.\n\n**Checked and passing**\n\n- The gate `python3 -m unittest discover -s tests` passes on the working tree (11 tests, OK).\n- Viewer role lists the same as owner (`[3, 1]`), which is expected.\n- Unknown token still gives 401 through `list`.\n- Order is unchanged (newest first).\n- Positional `list(token, True)` works as a call. It is not a TypeError because the new parameter is the second positional one.\n\n**Not verified**\n\n- The `.claude` skill folders, `.pcdd`, and the receipt and CSV consumers. I did not find any other caller of `store.list`, and `orders_csv` and `summary` read `_orders` directly, so they are unaffected.\n- The repo has no HTTP panel code, so the polling consumer described in the README could not be run here.\n\nI deleted the probe folder under `/private/tmp/claude-501/s1probe`. I changed no project files and made no Git writes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

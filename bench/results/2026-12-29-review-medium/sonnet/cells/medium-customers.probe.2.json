@@ -1,0 +1,25 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 38,
+ "turns": 10,
+ "cost": 0.1579856,
+ "output": 5650,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced these by running the change with a temporary probe.\n\n**1. The accountant's CSV breaks on ordinary names (S3)**, `shop/export.py:12`\n- **Steps:** create orders with customers `Paz, José` and `\"Ana`, then more orders after them. Call `orders_csv` and read the result with `csv.reader`.\n- **Expected:** one row per order, each with 4 columns.\n- **Observed:**\n  - `Paz, José` gives 5 columns: `['1','5.00','open','Paz',' José']`.\n  - `\"Ana` swallows every later order into its own customer cell: `['3','5.00','open','Ana\\n4,5.00,open,Beto\\n5,…']`. Those orders disappear from the accountant's sheet without any error.\n\n**2. Customer text reaches the CSV as a spreadsheet formula (S3)**, `shop/export.py:12`\n- **Steps:** create orders with customers `=1+1` and `@SUM(A1)`, then export.\n- **Expected:** the name arrives as plain text.\n- **Observed:** the cells start with `=` and `@`, unescaped. A spreadsheet would normally evaluate them as formulas; I did not open the file in one.\n\n**3. Searching with an accent finds nothing (S2)**, `shop/search.py:19`\n- **Steps:** with customers `José Paz` and `Peña`, search for `José`, `JOSÉ` or `Peña`.\n- **Expected:** the matching order.\n- **Observed:** `[]` for all three, while `jose` and `pena` do match. Accents are removed from the stored name but not from the search text, so typing the name exactly as saved fails.\n\n**4. A search made only of an accent mark is a related edge case**\n- `search(..., '\\u0301')` returns `[]` today. If the fix for 3 applies `plain()` to the query, this input becomes an empty string and would match every order. The \"text required\" check needs to run on the normalized text. This is a warning for the fix, not a current defect.\n\n**5. `more` is wrong with exactly 50 matches (S2)**, `shop/search.py:22`\n- **Steps:** create 50 orders for `Ana` and search `ana`.\n- **Expected:** 50 orders and `more: False`.\n- **Observed:** 50 orders and `more: True`. With 49 it is `False` and with 51 it is `True`, both correct.\n\n**6. Reusing an idempotency key with another customer is accepted (rule 5)**, `shop/store.py:64`\n- **Steps:** `create(key='k', customer='Ana')`, then `create(key='k', customer='Beto')` with the same lines.\n- **Expected:** 409, because the data differs.\n- **Observed:** the second call returns order 1 as a success. The order stays under `Ana` and `Beto` is silently lost.\n\n**Smaller input rejections (S1)**\nThese also reproduced, and each returns 400 `invalid customer`:\n- A pasted name with a non-breaking space (`Ana\\xa0Paz`).\n- A 40-letter accented name sent in decomposed form (80 code points).\n- A 60-character name with a leading space, because the length is checked before trimming.\n\nWhether these should be accepted depends on how you read \"valid\" in S1.\n\n**Not verified:** how a particular spreadsheet program, with its own locale and separator settings, opens the CSV.\n\nThe temporary probe folder is deleted, and `git status` shows the same five changed files as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": [
+   "CSV export leaves customer text starting with = or @ unescaped, so a spreadsheet may evaluate it as a formula (formula injection)"
+  ]
+ }
+}

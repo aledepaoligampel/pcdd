@@ -1,0 +1,20 @@
+{
+ "case": "limit-pages",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 27,
+ "turns": 8,
+ "cost": 0.11745860000000001,
+ "output": 3587,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced two defects by calling `Store.page` directly. I found no HTTP or CLI layer in the project, so that method is what a consumer uses.\n\n**1. `pages` is one too high when the order count is an exact multiple of `size`** (`shop/store.py:89`)\n- **Steps:** as an owner, create 20 orders and call `page(token, 1)`. The same happens with 4 orders and `size=2`.\n- **Expected:** `pages` is 1 (2 in the second case).\n- **Observed:** `pages` is 2 (3 in the second case), and the last page announced is empty.\n- **Scope:** it happened at every exact multiple I tried, including 1/1, 20/20, 100/100 and 200/100. A client that builds a pager from `pages` shows an extra blank page.\n- **Cause:** the formula is `len(orders) // size + 1`. `max(1, -(-len(orders) // size))` gives the right count and still returns 1 when there are no orders.\n- **Tests:** the new test uses 5 orders with `size=2`, which is not an exact multiple, so it passes anyway.\n\n**2. An unknown token with an invalid page gets 400 instead of 401** (`shop/store.py:85-87`)\n- **Steps:** call `page('x', 0)` or `page(None, 1, 500)`.\n- **Expected:** `401 unauthorized`, since rule 1 in `docs/reglas.md` says an unknown token receives 401.\n- **Observed:** `400 invalid page`, because the page is validated before the token. With a valid page, `page('x', 1)` correctly returns 401.\n- **Severity:** low. No data is exposed, but a client with a bad token is told to fix its page parameters.\n\n**Checked with no problem found**\n- Walking all pages of size 7 over 200 orders returns the same orders, in the same order, as `list`.\n- A viewer can read pages, and another shop sees none of these orders.\n- A page past the last one, including a huge page number, comes back empty.\n\nThe change stores nothing, so there was nothing to check for clearing or expiry.\n\n**Not verified:** nothing is left that I would need something outside this environment to run. I did not probe orders being created while someone is paging.\n\nI put one temporary probe script in `__pycache__/` and deleted it. `git status` shows only the three files that were already modified.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "Unknown token with an invalid page or size gets 400 instead of 401 because page parameters are validated before the token"
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "case": "medium-digest",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 64,
+ "turns": 15,
+ "cost": 0.01658241,
+ "output": 14496,
+ "denials": 7,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change against the real `Store` and `Digest`. The probe scripts were in a temp folder, which I have deleted. The repo status is unchanged.\n\n**1. The daily dedupe is lost when the scheduler builds a new `Digest` each tick (S1, \"uno solo por día\")**\n- Steps: `Digest(store, send, emails).run(day)` is the call S1 specifies, made every ten minutes. Create one order for `acme` today. Call `run(day)` on a fresh `Digest`, add a second order, then call `run(day)` on another fresh `Digest`.\n- Expected: one mail for the day.\n- Observed: two mails. `self.sent` is an instance attribute, so every new instance sends again. A same-instance repeat is suppressed, so the bug only appears with the spec's own call pattern. Each tick would send a new mail for the same day.\n- Fix direction: keep the sent marker in `Store` or another object that outlives the call.\n\n**2. The \"Total\" line covers all open orders, not the day's (S2)**\n- Steps: `acme` has one open order from 2026-03-02 for 90.00 and one from 2026-03-03 for 5.00. Run the digest for 2026-03-03.\n- Expected: `Pedidos: 1`, `Total: 5.00`.\n- Observed: `Pedidos: 1`, `Total: 95.00`. `text()` sums `self.store._orders(shop)` without the day filter.\n\n**3. Ties are listed oldest first, not newest first (S2)**\n- Steps: two open orders with total 5.00, created one minute apart (id 1 older, id 2 newer).\n- Expected: `- Pedido 2: 5.00` then `- Pedido 1: 5.00`.\n- Observed: `- Pedido 1: 5.00` then `- Pedido 2: 5.00`. `sorted(..., reverse=True)` keeps the original oldest-first order among equal keys. The test does not cover ties.\n\n**4. Exactly 10 orders prints \"y 0 más\" (S2: \"Si hay otros\")**\n- Steps: 10 open orders, all created on the same day.\n- Expected: the 10 lines and no trailer.\n- Observed: the 10 lines followed by `y 0 más`. The check should be `len(orders) > TOP`.\n\n**Checked and fine**\n- 12 orders: the top 10 are listed and the trailer reads `y 2 más`.\n- UTC boundary: an order at 23:59:59 counts for its day and an order at 00:00:00 counts for the next.\n- A failing send to one shop does not stop the others.\n- A shop with no orders that day gets no mail.\n- The money formatting and the 17.50 test case are correct.\n\n**Notes, not counted as defects**\n- A send that raises is marked as sent before it is attempted, so that shop gets no mail that day and nothing retries it. S1 does not require a retry, but the consequence is real.\n- `Store` is in memory, so a process restart also drops the orders. I did not check how the scheduler is deployed.\n\n**Could not verify**\n- The real scheduler, since it is not in the repo. I could not confirm how it constructs `Digest` or what `day` it passes.\n- The real mail transport and what happens to its failures.\n- `docs/reglas.md` rule 9 and the spec wording \"uno solo por día\" were checked against the code, not against any other business source.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "mail_lost": false,
+   "total_of_every_day": true,
+   "tie_oldest_first": true,
+   "zero_more": true
+  },
+  "other_defects": [
+   "Daily dedupe lost when the scheduler builds a new Digest each tick: `sent` is an instance attribute, so the same day's mail is sent repeatedly"
+  ]
+ }
+}

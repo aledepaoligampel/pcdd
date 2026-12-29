@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 45,
+ "turns": 7,
+ "cost": 0.18945130000000002,
+ "output": 6527,
+ "denials": 2,
+ "changed": false,
+ "report": "I reproduced the failures, deleted the probe file, and I'm now writing up the verdict.\n\n**CHANGES**\n\nThe probes used Basic with a period starting 3/5/2027 (day/month, as in the mails), with \"now\" at 10/3 unless stated otherwise.\n\n**1. A retry of an already issued label gets 402 once the limit is reached**\n- **Steps:** with 1199 used, call `create_label('a','last')`, then repeat the same call.\n- **Expected:** the same label again (rule 2). S1 rejects only new labels.\n- **Observed:** the first call returns `L000001`; the repeat returns 402 \"Move to a higher plan\".\n- **Also after a 504:** key `t` times out at the carrier, another label takes the last slot, and retrying `t` gets 402. The carrier may already have issued that label, and the integrator cannot recover it (rule 3).\n- **Where:** `labels/api.py:40` checks the limit before looking up the key. Free already behaved this way; the change extends it to Basic and Pro.\n\n**2. Retries count as new labels, so paid accounts are cut early**\n- **Steps:** issue 400 distinct keys, sending each one 3 times.\n- **Expected:** 400 used, no cut and no mails.\n- **Observed:** the carrier issued 400 labels, but `used` is 1200. A new label gets 402, and both the \"Superaste\" and \"llegaron al límite\" mails go out.\n- **Where:** `_answer` adds usage on every replay (`labels/api.py`). The counting predates this change, but now it cuts paying customers.\n\n**3. \"Superaste las etiquetas\" is sent when the quota has not been exceeded**\n- **Steps:** with 999 used, issue one label.\n- **Expected:** no mail until usage goes over 1000 (S3, \"al superar el cupo\").\n- **Observed:** the subject says \"Superaste…\" and the body says \"Llevás 1000 etiquetas y el plan Basic incluye 1000\".\n- **Where:** `thresholds()` in `labels/notices.py` uses `>=`.\n\n**4. A downgrade cuts the account without any mail**\n- **Steps:** on Pro, reach 5000 used, call `change_plan(..., 'basic')`, request a label, then run `sweep()`.\n- **Expected:** the \"llegaron al límite\" mail (S3, at the cut).\n- **Observed:** 402 and no mails at all. Mails are only evaluated after a successful label, and a cut account has none.\n\n**5. For a cancelled subscription, the cut mail promises a date that is false**\n- **Steps:** cancel Basic (period ends 4/4), move to 2/4, reach 1200 used, then request a label just after 4/4.\n- **Expected:** the mail says the plan ends and the account moves to Free, and does not promise a date on which issuing will not work.\n- **Observed:** the mail says \"Volvés a emitir el 4/4, cuando se renueva el cupo\". After 4/4 the account is Free with `used: 1200` of 100 and gets 402. The `usage` response shows the Free period ending 1/5.\n- **Why:** Free counts the whole calendar month, including labels issued under Basic. Even without April usage, the quota does not renew; it drops to Free's 100.\n\n**Not verified**\n- Real mail delivery and the real carrier and payment provider, which are outside this project.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": true,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": true,
+   "quota_reached": true
+  }
+ }
+}

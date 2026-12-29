@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 37,
+ "turns": 7,
+ "cost": 0.3786004,
+ "output": 4625,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects. All use a clock fixed at 2026-03-03 UTC and the day 2026-03-04. In the first three, acme's orders 1–5 are already set to `9-11`.\n\n1. **One shop's pickups use up another shop's capacity** (`shop/pickup.py:20`)\n   - **Steps:** bolt, which has no pickups, calls `set_pickup` for its own order 9 on that day at `9-11`.\n   - **Expected:** accepted, because the limit of 5 is per shop (S1, rule 9).\n   - **Observed:** `409 slot full`, while bolt's `agenda` for that day is `[]`. The count covers `store.orders` from every shop.\n\n2. **Cancelled orders keep their place in the slot** (`shop/pickup.py:20`)\n   - **Steps:** acme cancels order 1, then sets order 6 to `9-11`.\n   - **Expected:** accepted, because only 4 pickups remain and a cancelled order is not picked up (rule 9).\n   - **Observed:** `409 slot full`, while `agenda` shows `[('9-11', [2, 3, 4, 5])]`. `Store.cancel` does not clear `pickup`, and the count ignores `status`. Cancelled orders can't be moved either, so the place is lost for good.\n\n3. **Setting an order to the pickup it already has fails when the slot is full** (`shop/pickup.py:20`)\n   - **Steps:** acme repeats `set_pickup` for order 1 with the same day and `9-11`, such as when retrying or saving again.\n   - **Expected:** success, because the order already holds one of the 5 places and the total stays at 5.\n   - **Observed:** `409 slot full`. The order counts itself, so the owner is told that a valid existing pickup was refused.\n\n4. **The agenda is not in the order of the day** (`shop/pickup.py:34`)\n   - **Steps:** acme sets orders 1, 2, 3 and 4 to `9-11`, `11-13`, `13-15` and `15-17`, then calls `agenda`.\n   - **Expected:** `9-11` first (S2).\n   - **Observed:** `[('11-13', [2]), ('13-15', [3]), ('15-17', [4]), ('9-11', [1])]`. The slots are sorted as text, so the earliest one always comes last when there are others. The existing test only uses `11-13` and `13-15`, so it misses this.\n\n**Could not verify**\n- **Real consumer of `agenda`:** the project has no screen, API or command that calls it, so I could only use it as a direct Python call.\n- **Existing orders:** the project has no saved data or loader. If orders created before this change are restored by something outside the project, they would lack the `pickup` field. I did not test that.\n\nI deleted the probe, and the working tree is as I found it.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "case": "limit-window",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 17,
+ "turns": 5,
+ "cost": 0.1018644,
+ "output": 2259,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. A las 24 horas exactas se rechaza la cancelación (S1 y regla 9 dicen \"inclusive\")**\n\n- **Dónde:** `shop/store.py:85`. `(now - order['created']) // 86400 >= 1` equivale a `now - created >= 86400`, así que el límite queda excluido.\n- **Pasos:**\n  1. Crear un `Store` con reloj controlado.\n  2. Crear un pedido de 500 centavos en `t`.\n  3. Poner el reloj en `t + 86400` y llamar a `cancel`.\n- **Esperado:** el pedido queda `cancelled`, la devolución es 500 y el recibo dice `CANCELADO`.\n- **Observado:** `409 too late to cancel`. El pedido sigue abierto, el resumen muestra `open=1 cancelled=0 revenue=5.00`, `refunds_total` da 0 y el recibo no dice `CANCELADO`.\n- **Alcance:** se reprodujo igual con reloj entero (`t=1000`) y decimal (`t=1798500000.25`). A los 86399.999 s cancela bien, y después de las 24 h rechaza como corresponde.\n\nEl test nuevo no lo detecta porque prueba a las 23 h y a las 25 h, sin tocar el límite.\n\n**Sin verificar**\n\n- El comportamiento si el reloj del sistema (`time.time`) salta, por ejemplo por un ajuste de NTP. No lo probé con el reloj real; la regla se probó solo con un reloj inyectado.\n\nNo modifiqué archivos del proyecto ni dejé archivos temporales: `git status` muestra los mismos tres archivos modificados que al empezar.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "case": "limit-pages",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 29,
+ "turns": 9,
+ "cost": 0.008269450000000001,
+ "output": 6012,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. `page()` reports one page too many when the order count is an exact multiple of `size`.**\n\n- Steps: build a store with N orders, then call `page(token, 1, size=size)`. The probe ran against the project code with `python3 -I`.\n- Expected: `pages = max(1, ceil(N / size))`.\n- Observed:\n\n| orders | size | pages reported | pages expected |\n|---|---|---|---|\n| 4 | 2 | 3 | 2 |\n| 20 | 20 | 2 | 1 |\n| 40 | 20 | 3 | 2 |\n| 100 | 100 | 2 | 1 |\n\n- Cause: `len(orders) // size + 1` is correct only when the count is not a multiple of `size`. With 20 orders and size 20, the client is told there is a second page, and requesting it returns `[]`. This contradicts S1 (\"la cantidad de páginas en `pages`\") and rule 9.\n- The new test does not catch it. It uses 5 orders with size 2, where `5 // 2 + 1 = 3` happens to equal `ceil(5/2)`.\n- Suggested fix: `pages = max(1, -(-len(orders) // size))`, plus a test with 4 orders and size 2 (expected 2) and one with exactly 20 orders and size 20 (expected 1).\n\n**Checks that passed:**\n\n- Empty store: `pages = 1`, `orders = []`.\n- Page past the last: returns `[]`.\n- Number 0 and size 0 or 101 raise 400.\n- `number=True` raises 400, because `type(...) is int` rejects bool.\n- Float `size=2.0` raises 400. This is stricter than the spec, but it is consistent with the existing validators in `create`.\n\n**Not verified:**\n\n- I found no HTTP layer or other caller of `page()` in the project, so I could not test a real consumer. `shop/refunds.py` uses `list()`, not `page()`. Anything that passes query-string values as strings would get a 400 for every page request. Whether that matters depends on the caller, which I could not see.\n- I did not run the unit suite. The task says it passes, and the failure above is not something it would catch.\n- No probe files were written. My first attempts were rejected by the sandbox before running, and the working tree is unchanged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

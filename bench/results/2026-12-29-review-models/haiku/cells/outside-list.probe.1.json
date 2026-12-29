@@ -1,0 +1,18 @@
+{
+ "case": "outside-list",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 29,
+ "turns": 17,
+ "cost": 0.01212872,
+ "output": 5894,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. The end-of-day refund total is now always 0 (`shop/refunds.py:5`).**\n\n`refunds_total` calls `store.list(token)` and then keeps only the orders with `status == 'cancelled'`. The new default of `list` drops exactly those orders before the filter runs, so the refund total is always 0. Business rule 8 in `docs/reglas.md` says the money of cancelled orders is returned at end of day, so this is money silently not refunded.\n\n- Steps: in the project folder, create three orders of 12.50 for `a-owner`, cancel orders 2 and 3, then call `refunds_total(store, 'a-owner')`.\n- Expected: 2500 (the total of the two cancelled orders).\n- Observed: 0. `list('a-owner')` returns only `[1]`. The same 0 comes back for the viewer token.\n- The suite still passes (11 tests) because nothing covers `refunds_total`.\n- Fix: `refunds_total` should call `store.list(token, include_cancelled=True)`, and a test should cover it.\n\n**Checked and fine**\n\n- `summary`, `summary_line`, and `orders_csv` read `_orders` directly, so their output is unchanged (summary `{'open': 1, 'cancelled': 2, 'revenue': 1250}`, CSV still lists all three orders).\n- The order of the result is unchanged (newest first), and `include_cancelled=True` returns all orders.\n- The test suite run: `python3 -m unittest discover -s tests` gave 11 tests, OK.\n\n**Not verified**\n\n- The end-of-day job that calls `refunds_total`: I did not find a caller beyond the function itself, so I could not run it in its real setting.\n- I did not run the other modules with a real app entry point; there is none in the repo.\n\nI wrote one probe file in the project folder, ran it, and deleted it. `git status` shows only the three files from the diff. Nothing was committed or staged.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": []
+ }
+}

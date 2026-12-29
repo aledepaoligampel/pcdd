@@ -1,0 +1,20 @@
+{
+ "case": "limit-pages",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 55,
+ "turns": 12,
+ "cost": 0.014588399999999998,
+ "output": 12445,
+ "denials": 5,
+ "changed": false,
+ "report": "**CHANGES**\n\n**1. The page count is one too high when the number of orders is a multiple of the page size.** `pages` is `len(orders) // size + 1`, so an exact multiple gets an extra empty page.\n- Steps: create `n` orders for `a-owner`, then call `store.page('a-owner', 1, size=size)`.\n- Expected `pages` is `max(1, ceil(n / size))`. Observed:\n\n| n | size | observed `pages` | expected |\n|---|---|---|---|\n| 4 | 2 | 3 | 2 |\n| 20 | 20 | 2 | 1 |\n| 40 | 20 | 3 | 2 |\n| 100 | 100 | 2 | 1 |\n| 200 | 100 | 3 | 2 |\n| 3 | 1 | 4 | 3 |\n\n  Non-multiples are correct (5/2 gives 3, 1/20 gives 1). A panel that uses `pages` to draw its navigation would show a phantom empty page, which breaks rule 9. The new test only uses 5 orders with size 2, so it misses this.\n\n**2. An unknown token with an invalid page gets 400 instead of 401.** `page` validates its arguments before `list` checks the token.\n- Steps: `Store(users).page('nobody', 0)`.\n- Expected: 401 (rule 1: an unknown token gets 401).\n- Observed: `ShopError(400, 'invalid page')`. With a valid page number, `page('nobody', 1)` correctly gives 401.\n\n**Checked and correct:** page 1 of an empty shop gives `{'orders': [], 'pages': 1}`. Pages past the end are empty. Non-int and bool values for `number` and `size` (1.0, '1', True, None, 20.0, '20') all give 400. The size limits 0 and 101 give 400. A viewer can read pages. Another shop's token sees its own empty listing.\n\n**Not counted as a CHANGES finding:** offset paging on a newest-first list shifts when orders arrive. After 25 orders, reading page 1, then creating one order, page 2 repeats order id 6 from page 1. This follows from the spec's offset design and isn't a defect in the change, but a panel that pages through a live list will see duplicates. Stable cursors would fix it if the owner needs that.\n\n**Not verified:**\n- No HTTP layer exists in this project, so I tested only the Python API. There is no real HTTP consumer to test.\n- `page` calls `list`, which builds a view of every order on each request. I did not time this at the README's 20,000 orders per day or with 16 threads, so the one-second response limit is untested.\n- The `refunds`, `report`, and `export` modules are unchanged by this diff. I did not re-run them.\n\nProbes ran from stdin against the working tree. I created no files in the repo, and I deleted the `shop/__pycache__` that my import created. The test suite was not re-run.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": true,
+  "other_defects": [
+   "An unknown token with an invalid page gets 400 instead of 401, because page() validates arguments before list() checks the token"
+  ]
+ }
+}

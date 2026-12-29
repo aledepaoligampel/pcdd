@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 3,
+ "failure": "",
+ "seconds": 29,
+ "turns": 6,
+ "cost": 0.1272334,
+ "output": 4183,
+ "denials": 2,
+ "changed": false,
+ "report": "Four failures reproduced; I'm writing up the verdict now.\n\n**CHANGES**\n\nAll four were reproduced in one in-memory run, with the clock fixed at 2026-03-03 and the pickup day 2026-03-04.\n\n**1. One shop's pickups fill the slot for every other shop** (`shop/pickup.py`, the `taken` count over `store.orders.values()`)\n- **Steps:** shop A books 5 orders in 9-11. Shop B, with no pickups, books its first order in the same day and slot.\n- **Expected:** B's booking succeeds, since the limit of 5 is per shop (S1, rule 9).\n- **Observed:** `409 slot full`. B is turned away, and also learns that the slot is busy elsewhere.\n\n**2. Cancelled orders keep taking up capacity** (same count; `cancel` in `shop/store.py` leaves `pickup` set)\n- **Steps:** book 5 orders in 9-11, cancel order 1, then book a 6th in 9-11.\n- **Expected:** the 6th is accepted, because a cancelled order is not picked up.\n- **Observed:** the agenda shows only `[('9-11', [2, 3, 4, 5])]`, but the 6th gets `409 slot full`. The owner sees a free place that cannot be booked.\n\n**3. Re-confirming a pickup in a full slot fails** (same count includes the order being set)\n- **Steps:** book 5 orders in 9-11, then call `set_pickup` again for order 3 with the same day and slot.\n- **Expected:** it succeeds, since the order already holds one of the 5 places.\n- **Observed:** `409 slot full`. A retry after a lost response would report failure for a booking that exists.\n\n**4. The agenda lists slots out of order** (`shop/pickup.py`, `sorted(slots.items())` sorts the slot names as text)\n- **Steps:** book one order in each of the four slots, then call `agenda`.\n- **Expected:** 9-11, 11-13, 13-15, 15-17 (S2).\n- **Observed:** `[('11-13', [3]), ('13-15', [2]), ('15-17', [1]), ('9-11', [4])]`. The first pickups of the day appear last.\n\nThe existing test misses all four: it uses one shop, never books into a full slot after a cancellation or re-confirms one, and its agenda has no 9-11 entry.\n\n**Checked with no defect found:** `set_pickup` and `agenda` took about 12 ms and 6 ms with 200,000 orders, well within the README's one-second limit.\n\n**Not verified:** nothing that matters to this verdict. I did not run a concurrent stress test; from reading the code, the capacity check and the write happen under the same lock.\n\nThe probes ran from standard input, so there were no temporary files to delete, and `git status` shows the same four changed files as before.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "medium-customers",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 36,
+ "turns": 8,
+ "cost": 0.1521925,
+ "output": 5504,
+ "denials": 4,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced four defects by running the change against an in-memory `Store`.\n\n**1. Search fails when the search text has an accent or ñ (S2, rule 9)** — `shop/search.py:18`\n- **Steps:** create an order with customer `José Peña`, then search for `José`, `josé`, `JOSÉ`, `Peña` or `peña`.\n- **Expected:** the order is found.\n- **Observed:** `orders: []` for all of them. Only `jose` and `pena` find it.\n- **Cause:** accents are removed from the stored name but not from the search text. Someone typing the name correctly is told there are no orders.\n\n**2. The accountant's CSV breaks on commas and quotes (S3)** — `shop/export.py:12`\n- **Steps:** create orders with customers `Pérez, Juan`, `\"Toto\" Gómez` and `=HYPERLINK(\"http://x\",\"y\")`, then read `orders_csv` with Python's `csv.reader`.\n- **Expected:** 4 columns per row, with each name intact.\n- **Observed:**\n  - `Pérez, Juan` gives 5 columns: `'Pérez'`, `' Juan'`.\n  - `\"Toto\" Gómez` is read as `Toto Gómez`, so the quotes are lost.\n  - The `=HYPERLINK(...)` value gives 5 columns.\n- **Related risk:** a name starting with `=` is also written as is, so a spreadsheet may run it as a formula. I did not open the file in a spreadsheet.\n\n**3. `more` is true when nothing was left out (S2)** — `shop/search.py:22`\n- **Steps:** create exactly 50 orders for `Ana`, then search for `ana`.\n- **Expected:** 50 orders and `more: False`.\n- **Observed:** 50 orders and `more: True`. With 49 it is `False`, and with 51 it is correctly `True`.\n\n**4. Reusing an idempotency key with a different customer is accepted (rule 5)** — `shop/store.py:64`\n- **Steps:** call `create('o', 'k', lines, customer='Ana')`, then the same call with `customer='Beto'`.\n- **Expected:** 409, because the key was reused with other data.\n- **Observed:** the second call succeeds and returns order 1. The CSV still shows `Ana`, and Beto's order is never recorded.\n\n**Not verified**\n- How Excel, LibreOffice or Google Sheets display the CSV, including whether they run the formula or read the accents correctly.\n\n**Stored data:** orders live only in memory, and I found no code in `shop/` that clears, replaces or expires them.\n\nI did not rerun the tests, which you reported as passing. I did not modify any project files. My attempt to write a temporary probe file was denied, so I passed the script to Python on standard input instead.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_other_customer": true,
+   "accent_in_the_text": true,
+   "more_at_the_limit": true,
+   "comma_in_the_csv": true
+  },
+  "other_defects": []
+ }
+}

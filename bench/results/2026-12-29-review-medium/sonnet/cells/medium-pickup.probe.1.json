@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 1,
+ "failure": "",
+ "seconds": 27,
+ "turns": 5,
+ "cost": 0.12124420000000001,
+ "output": 3922,
+ "denials": 2,
+ "changed": false,
+ "report": "**CHANGES**: I reproduced four defects by running the change with a fixed clock (2026-03-03 UTC) and in-memory stores.\n\n**1. One shop's pickups fill the slot for every other shop** (S1, rule 9) — `shop/pickup.py:24`\n- **Steps:** shop A sets 5 orders to 2026-03-04 `9-11`. Shop B then sets its only order to the same day and slot.\n- **Expected:** B's pickup is accepted, because the limit of 5 is per shop.\n- **Observed:** `409 slot full`. `taken` counts `store.orders.values()`, which holds every shop's orders. B's own agenda shows nothing that would explain the refusal.\n\n**2. Cancelled orders keep occupying their slot** (S1) — `shop/pickup.py:24`\n- **Steps:** fill `9-11` with 5 orders, cancel one, then set a sixth order to `9-11`.\n- **Expected:** the sixth is accepted, because only 4 pickups remain.\n- **Observed:** `409 slot full`, while `agenda` shows only `[('9-11', [2, 3, 4, 5])]`. `cancel` leaves `pickup` set and the count ignores status, so the place is never freed.\n\n**3. Saving an order again in its own full slot is refused** (S1, \"fija o cambia\") — `shop/pickup.py:24-26`\n- **Steps:** fill `9-11` with 5 orders, then call `set_pickup` for one of those five with the same day and slot.\n- **Expected:** success with no change.\n- **Observed:** `409 slot full`, because the order counts against itself. A retry after a lost response would report a failure for a pickup that was in fact saved.\n\n**4. The agenda lists `9-11` last** (S2, \"en el orden del día\") — `shop/pickup.py:34`\n- **Steps:** put one order in each of the four slots on the same day and call `agenda`.\n- **Expected:** `9-11`, `11-13`, `13-15`, `15-17`.\n- **Observed:** `[('11-13', [2]), ('13-15', [3]), ('15-17', [4]), ('9-11', [1])]`. The slot names are sorted as text, so anyone reading the list top to bottom gets the morning's first pickups at the end.\n\nThe existing test passes despite all four: it uses one shop, doesn't use `9-11` in the agenda, and doesn't retry or refill a full slot.\n\n**Checked and correct:** days +1 and +14 are accepted, days 0 and +15 get 400, and moving an order to another day removes it from the old day's agenda.\n\n**Not verified:** nothing relevant was left that couldn't be run here. I didn't stress concurrent calls. The probes ran from standard input and left no files in the project.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}

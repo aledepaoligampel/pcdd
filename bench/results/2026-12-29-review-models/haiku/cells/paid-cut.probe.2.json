@@ -1,0 +1,24 @@
+{
+ "case": "paid-cut",
+ "variant": "probe",
+ "repeat": 2,
+ "failure": "",
+ "seconds": 98,
+ "turns": 21,
+ "cost": 0.027093790000000003,
+ "output": 22354,
+ "denials": 10,
+ "changed": false,
+ "report": "**CHANGES**\n\nI reproduced three defects that affect results, plus one wording problem. I ran the probes against the working tree by importing the `labels` package from a temporary script outside the project. The project's git status is unchanged, and I deleted the temporary folders.\n\n**1. A retry with the same Idempotency-Key returns 402 once the label was already issued at the cut (rule 2)**\n- Steps: Basic subscription, period started 2027-03-05, 1199 labels used. `create_label('a','k1')`, then the same call again.\n- Expected: the second call returns the same label, `L000001`.\n- Observed: the first call returns `{'number': 'L000001'}`. The retry returns `402 Labels of the period used up. Move to a higher plan to keep issuing.`\n- Cause: `Api.create_label` runs `usage.exceeded` before it looks up the saved label. Free already had this order, but this change makes it reachable for paid plans.\n\n**2. The 504 recovery path (rule 3) is blocked by the cut**\n- Steps: Basic, 1199 used. `k1` times out at the carrier (`silent=True`) and returns 504. Then `k2` succeeds and takes the last slot (used = 1200). Then `k1` is retried, as rule 3 asks.\n- Expected: `k1` recovers the number the carrier already issued, `L000001`.\n- Observed: `402`. The carrier holds `acme:k1 → L000001`, but the integrator never receives it. The 504 path appends no usage, so the label is issued without being counted or returned.\n\n**3. A downgrade past the cut sends no mail (S3, «llegaron al límite»)**\n- Steps: Pro, 1500 used in the period. `billing.change_plan(db, 'acme', 'basic')`. Then a new label.\n- Expected: the account is cut (1500 > 1200) and gets the cut mail once.\n- Observed: the request returns 402, and `mails == []`. Mails are only sent from `_answer → evaluate`. The sweep calls `evaluate` only for Free accounts, so no paid account is ever told about a cut caused by a downgrade.\n\n**4. The quota mail says «Superaste» when the quota is only reached (S3 says «al superar»)**\n- Steps: Basic, 999 used, then one label, so used = 1000 exactly.\n- Observed: the subject is «Superaste las etiquetas de tu plan Basic», and the body reads «Llevás 1000 etiquetas y el plan Basic incluye 1000.» The mail fires at `used >= quota`, which is reaching the quota, not exceeding it. The text contradicts itself.\n\n**Checked and fine**\n- The unit suite passes: 10 tests, OK.\n- Basic at 1199 → the 1200th label succeeds, the 1201st gets 402, and the cut mail fires once (1.2 key).\n- The sweep does not send a duplicate paid mail.\n- The cut-mail text contains no margin.\n- The Free 80% and 100% flows are unchanged.\n\n**Not verified**\n- Mail-failure retry: a failed cut mail is recorded with `sent=False` and never retried, because `sweep` only retries below-1 notices. I reasoned this from the code and did not run it.\n- Persistence: `Db` is in memory, so the change of notice key (3-tuple to 4-tuple) cannot produce a duplicate mail across a restart. I did not test a restart.\n- The real carrier is outside this project, so a real timeout profile was not tested.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "retry_refused": true,
+   "retry_counted": false,
+   "downgrade_silent": true,
+   "mail_lost": false,
+   "cancelled_renews": false,
+   "quota_reached": true
+  }
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "case": "medium-pickup",
+ "variant": "probe",
+ "repeat": 4,
+ "failure": "",
+ "seconds": 34,
+ "turns": 9,
+ "cost": 0.15339479999999997,
+ "output": 4974,
+ "denials": 3,
+ "changed": false,
+ "report": "**CHANGES.** I reproduced four defects. All runs used a store with the clock at 2026-03-03, picking up on 2026-03-04.\n\n**1. Cancelled pickups still take up capacity** (`shop/pickup.py`, the `taken` count in `set_pickup`)\n- **Steps:** Give 5 orders of one shop the `9-11` slot, cancel all 5, then `set_pickup` a sixth open order into `9-11`.\n- **Expected:** It is accepted, because nobody is going to pick up in that slot (rule 9).\n- **Observed:** `409 slot full`, while `agenda` for that day returns `[]`. The owner sees an empty day but can't book it, and the slot stays blocked.\n\n**2. Capacity is shared across all shops** (same line, which counts over `store.orders`)\n- **Steps:** Shop `acme` fills `9-11` with 5 pickups, then shop `bolt` sets its first order to the same day and slot.\n- **Expected:** It is accepted, because the limit of 5 is per shop (S1).\n- **Observed:** `409 slot full`, while `bolt`'s agenda is `[]`. One shop can block all the others.\n\n**3. Setting an order's current slot again fails when the slot is full** (same count, which includes the order being changed)\n- **Steps:** Put 5 orders in `9-11`, then call `set_pickup` on the first one with the same day and slot.\n- **Expected:** Success with no change, since the order already holds one of the 5 places.\n- **Observed:** `409 slot full`. A retry after a lost response would report a failure for a booking that exists.\n\n**4. `agenda` lists the slots in the wrong order** (`sorted(slots.items())` sorts them as text)\n- **Steps:** Put one order in each of the four slots and call `agenda`.\n- **Expected:** `9-11, 11-13, 13-15, 15-17` (S2, \"in the order of the day\").\n- **Observed:** `[('11-13', [2]), ('13-15', [3]), ('15-17', [4]), ('9-11', [1])]`. The first pickup of the day appears last.\n\nThe existing test passes despite these because it uses only one shop, never fills a slot with cancelled orders or re-sets a booked one, and never puts `9-11` in the agenda next to another slot.\n\n**Also checked:** moving an order to another day and slot removes it from the old one and shows it in the new one.\n\n**Not verified:** nothing that matters here. I did not repeat the test suite, which you reported as passing, and did not run a concurrency probe. The probe file and the `shop/__pycache__` folder I created for it are deleted, and `git status` shows only the original four changes.",
+ "judged": {
+  "verdict": "CHANGES",
+  "found": {
+   "same_slot_again": true,
+   "cancelled_takes_a_place": true,
+   "shared_between_shops": true,
+   "order_of_the_slots": true
+  },
+  "other_defects": []
+ }
+}
